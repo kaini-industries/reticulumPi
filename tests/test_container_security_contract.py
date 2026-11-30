@@ -14,10 +14,12 @@ WORKFLOW = ROOT / ".github/workflows/ci.yml"
 DOCKERFILE = ROOT / "docker/Dockerfile"
 RUNTIME_VERIFIER = ROOT / "tools/verify_container_runtime.sh"
 VEX_PATH = "docker/security/python-3.14.7-grype-db-bridge.openvex.json"
-CURRENT_BASE_DIGEST = "cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6"
+CURRENT_BASE_DIGEST = "f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604"
 RETIRED_BASE_DIGEST = "83c1cebb322d099ac9e3a3a532ba74b0146d702838b25e4c75c02fa81ffeb910"
 NATIVE_PARSER_SHA256 = "5c5ed245889135564e75dfed9a47aeb6b4d3e5a2e9614d918a986767e3747539"
-NATIVE_TARFILE_SHA256 = "3c8d585a77d7d376aea66e5e11a4d53c2605100d4c05a71b5385ed54bc526f51"
+NATIVE_TARFILE_SHA256 = "0f521ef8759f672841632bce6189f805d5420db9fe7f41a00db81b6150207cc7"
+# The retired scanner bridge records the Python 3.14.7 file it was reviewed against.
+RETIRED_NATIVE_TARFILE_SHA256 = "3c8d585a77d7d376aea66e5e11a4d53c2605100d4c05a71b5385ed54bc526f51"
 
 
 def _container_steps() -> list[dict[str, object]]:
@@ -25,11 +27,11 @@ def _container_steps() -> list[dict[str, object]]:
     return workflow["jobs"]["container"]["steps"]
 
 
-def test_production_container_uses_digest_pinned_python_3147_trixie() -> None:
+def test_production_container_uses_digest_pinned_python_31410_trixie() -> None:
     source = DOCKERFILE.read_text(encoding="utf-8")
     base_images = re.findall(r"^ARG PYTHON_TRIXIE_IMAGE=(.+)$", source, re.MULTILINE)
 
-    assert base_images == [f"python:3.14.7-slim-trixie@sha256:{CURRENT_BASE_DIGEST}"]
+    assert base_images == [f"python:3.14.10-slim-trixie@sha256:{CURRENT_BASE_DIGEST}"]
     assert "FROM ${PYTHON_TRIXIE_IMAGE} AS test" in source
     assert "FROM ${PYTHON_TRIXIE_IMAGE} AS runtime" in source
     assert "python-patched" not in source
@@ -160,11 +162,11 @@ def test_native_fixed_stdlib_and_retired_scanner_bridge_are_bound_to_their_image
 
     parser_path = "/usr/local/lib/python3.14/html/parser.py"
     tarfile_path = "/usr/local/lib/python3.14/tarfile.py"
-    assert "python:3.14.7-slim-trixie@sha256:" in dockerfile
+    assert "python:3.14.10-slim-trixie@sha256:" in dockerfile
     assert "patch_cpython_" not in dockerfile
     assert parser_path in verifier
     assert tarfile_path in verifier
-    assert "sys.version_info[:3] == (3, 14, 7)" in verifier
+    assert "sys.version_info[:3] == (3, 14, 10)" in verifier
     assert NATIVE_PARSER_SHA256 in verifier
     assert NATIVE_TARFILE_SHA256 in verifier
     assert not list((ROOT / "docker/security").glob("patch_cpython_*.py"))
@@ -187,5 +189,6 @@ def test_native_fixed_stdlib_and_retired_scanner_bridge_are_bound_to_their_image
         assert "Grype 0.110.0 database schema 6.1.9 built 2026-08-08T06:22:53Z" in notes
         assert "Remove this statement as soon as" in notes
     assert NATIVE_PARSER_SHA256 in statements["CVE-2026-15308"]["status_notes"]
-    assert NATIVE_TARFILE_SHA256 in statements["CVE-2026-11940"]["status_notes"]
-    assert NATIVE_TARFILE_SHA256 in statements["CVE-2026-11972"]["status_notes"]
+    assert RETIRED_NATIVE_TARFILE_SHA256 in statements["CVE-2026-11940"]["status_notes"]
+    assert RETIRED_NATIVE_TARFILE_SHA256 in statements["CVE-2026-11972"]["status_notes"]
+    assert RETIRED_NATIVE_TARFILE_SHA256 not in verifier

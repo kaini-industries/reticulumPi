@@ -35,10 +35,10 @@ reused.
   consumers, and keep SDK-internal reconnects from bypassing lease identity validation.
 - Continue reconnecting Meshtastic, MeshCore, Link Tester, and direct-GPS services with bounded
   backoff by default instead of permanently abandoning a temporarily unavailable peripheral.
-- Use the official digest-pinned Python 3.14.7 multi-architecture container base, whose native
-  standard library contains the required security fixes, without a local interpreter patch; an
-  exact-product temporary VEX bridges current scanner-data lag while full reports remain
-  unsuppressed.
+- Use the official digest-pinned Python 3.14.10 multi-architecture container base, whose native
+  standard library contains the required security fixes, without a local interpreter patch or VEX
+  suppression. The newer image also carries the Debian Trixie fixes for glibc, OpenSSL, apt,
+  gzip, pcre2, SQLite, perl, and zlib that the vulnerability gate requires.
 - Retire the v0.3.6 publication-workflow path and require an exact explicit `release` environment
   approval before any registry authentication. Administrator bypass is disabled and the exact
   `v0.3.7` tag is required at both protected environments; signed-candidate assembly and publication
