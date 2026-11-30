@@ -65,6 +65,9 @@ reused.
 - Preserve whether an RTL-SDR selection came from `device_serial` or `device_index` through plugin
   configuration, scheduler arbitration, device claims, refresh, and release. Zero-padded index
   values remain indexes instead of being reinterpreted as serial numbers.
+- Stop LXMF releases before 1.3.0 from exhausting the service's thread limit on a busy network.
+  Those releases start one thread per delivery announce to rewrite the whole outbound stamp-cost
+  table; routers built through `create_lxm_router()` now save that table at most once a minute.
 
 ### Pending promotion evidence
 
