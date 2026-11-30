@@ -3,7 +3,7 @@
 import os
 import threading
 import time
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -287,10 +287,13 @@ def test_cooldown_with_recipients(mock_app, plugin_config, tmp_path):
     plugin_config["storage_path"] = str(tmp_path / "alert_lxmf")
 
     plugin = AlertSystemPlugin(mock_app, plugin_config)
-    plugin.start()
+    # Recipients make start() build a real LXMF router when LXMF is installed. LXMF 1.3+
+    # opens an SQLite store there that nothing in this test closes, so skip that setup.
+    with patch.object(plugin, "_setup_lxmf"):
+        plugin.start()
 
-    # The plugin will have no _lxmf_router (no real LXMF), so LXMF sending is
-    # skipped, but cooldown tracking keys on (rule_key, recipient_hex).
+    # The plugin now has no _lxmf_router, so LXMF sending is skipped, but
+    # cooldown tracking keys on (rule_key, recipient_hex).
     # Manually set up a mock LXMF router to test cooldown logic.
     mock_lxmf = MagicMock()
     mock_dest = MagicMock()

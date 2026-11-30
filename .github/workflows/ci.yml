@@ -51,6 +51,7 @@ jobs:
             constraints/production-universal-core.txt
             constraints/production-universal-dashboard-nomadnet.txt
             constraints/production-universal-all-features.txt
+            constraints/production-universal-build.txt
           require-hashes: true
           disable-pip: true
           no-deps: true
@@ -492,6 +493,7 @@ jobs:
           severity-cutoff: high
           only-fixed: true
           output-format: table
+          vex: docker/security/python-3.14.10-cve-2026-119170.openvex.json
           grype-version: v0.110.0
           cache-db: true
       - name: Verify minimal runtime, readiness, shutdown, and durable recreation
