@@ -20,6 +20,14 @@ authoritative on lifecycle workers, while main-thread construction retains LXMF'
 behavior. External plugins that create an LXMF router during `start()` should use the same
 helper.
 
+The helper also bounds a second LXMF behavior. Releases before 1.3.0 start one thread per
+delivery announce, and each thread rewrites the router's whole outbound stamp-cost table. On a
+busy network the rewrites fall behind the announces, the threads queue on LXMF's file lock, and
+the process reaches its `TasksMax` limit. Routers built through the helper on those releases
+save the table at most once every 60 seconds instead; a stamp cost is relearned from the next
+announce, so the delay loses nothing that matters. LXMF 1.3.0 and later batch these saves
+themselves and are left untouched.
+
 ## Callback isolation
 
 No third-party callback may block a global dispatcher. Event and announce subscribers use
