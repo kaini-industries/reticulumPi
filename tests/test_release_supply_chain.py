@@ -81,7 +81,7 @@ def test_development_extra_covers_meshcore_signing_tests():
         project = tomllib.load(handle)
 
     assert "PyNaCl>=1.5,<2.0" in project["project"]["optional-dependencies"]["dev"]
-    assert "aiohttp>=3.14.3,<4.0" in project["project"]["optional-dependencies"]["dev"]
+    assert "aiohttp>=3.14.4,<4.0" in project["project"]["optional-dependencies"]["dev"]
     assert "cryptography>=50.0.0,<51.0" in project["project"]["optional-dependencies"]["dev"]
 
 
@@ -110,12 +110,12 @@ def test_all_features_input_matches_production_optional_dependencies():
     }
 
     assert actual == expected
-    assert "aiohttp>=3.14.3,<4.0" in actual
+    assert "aiohttp>=3.14.4,<4.0" in actual
     assert "cryptography>=50.0.0,<51.0" in actual
     assert "meshtastic==2.7.10" in actual
     assert "PyNaCl>=1.5,<2.0" in actual
     lock = (ROOT / "constraints/production-universal-all-features.txt").read_text(encoding="utf-8")
-    assert re.search(r"^aiohttp==3\.14\.3 \\$", lock, re.MULTILINE)
+    assert re.search(r"^aiohttp==3\.14\.4 \\$", lock, re.MULTILINE)
     assert re.search(r"^cryptography==50\.0\.0 \\$", lock, re.MULTILINE)
     assert re.search(r"^meshtastic==2\.7\.10 \\$", lock, re.MULTILINE)
     assert re.search(r"^pynacl==1\.6\.2 \\$", lock, re.MULTILINE)
@@ -123,12 +123,24 @@ def test_all_features_input_matches_production_optional_dependencies():
 
 def test_lock_regeneration_uses_exact_reviewed_cutoff_timestamp():
     cutoff = "--exclude-newer 2026-07-11T00:00:00Z"
-    aiohttp_cutoff = "--exclude-newer-package aiohttp=2026-07-23T01:57:28Z"
+    aiohttp_cutoff = "--exclude-newer-package aiohttp=2026-10-05T17:43:49Z"
+    certifi_cutoff = "--exclude-newer-package certifi=2026-10-18T16:21:08Z"
     cryptography_cutoff = "--exclude-newer-package cryptography=2026-07-31T14:25:11Z"
+    multidict_cutoff = "--exclude-newer-package multidict=2026-09-21T17:59:06Z"
+    urllib3_cutoff = "--exclude-newer-package urllib3=2026-09-15T19:29:37Z"
+    urwid_cutoff = "--exclude-newer-package urwid=2026-07-24T10:41:30Z"
+    yarl_cutoff = "--exclude-newer-package yarl=2026-09-15T19:35:03Z"
+    dashboard_cutoffs = (
+        aiohttp_cutoff,
+        cryptography_cutoff,
+        multidict_cutoff,
+        urwid_cutoff,
+        yarl_cutoff,
+    )
     expected_package_cutoffs = {
         "production-universal-core": (cryptography_cutoff,),
-        "production-universal-dashboard-nomadnet": (aiohttp_cutoff, cryptography_cutoff),
-        "production-universal-all-features": (aiohttp_cutoff, cryptography_cutoff),
+        "production-universal-dashboard-nomadnet": dashboard_cutoffs,
+        "production-universal-all-features": (*dashboard_cutoffs, certifi_cutoff, urllib3_cutoff),
         "production-universal-build": (),
     }
     for profile in CONSTRAINT_PROFILES:
@@ -139,16 +151,30 @@ def test_lock_regeneration_uses_exact_reviewed_cutoff_timestamp():
         assert cutoff in command, profile
         for package_cutoff in expected_package_cutoffs[profile]:
             assert package_cutoff in command, profile
-        if profile == "production-universal-build":
-            assert "--exclude-newer-package" not in command
+        # No profile carries an exception beyond the reviewed ones; the build lock carries none.
+        assert command.count("--exclude-newer-package") == len(expected_package_cutoffs[profile])
 
     release_process = (ROOT / "docs/release-process.md").read_text(encoding="utf-8")
     assert release_process.count(cutoff) == len(CONSTRAINT_PROFILES)
     assert release_process.count(aiohttp_cutoff) == 2
+    assert release_process.count(certifi_cutoff) == 1
     assert release_process.count(cryptography_cutoff) == 3
+    assert release_process.count(multidict_cutoff) == 2
+    assert release_process.count(urllib3_cutoff) == 1
+    assert release_process.count(urwid_cutoff) == 2
+    assert release_process.count(yarl_cutoff) == 2
     assert release_process.count("--output-file constraints/production-universal-") == 4
-    assert "2026-07-23T01:57:27.037320Z" in release_process
-    assert "2026-07-31T14:25:10.110218Z" in release_process
+    # Each cutoff is the next whole second after the admitted release's final upload.
+    for final_upload in (
+        "2026-10-05T17:43:48.309643Z",  # aiohttp 3.14.4
+        "2026-10-18T16:21:07.655710Z",  # certifi 2026.10.18
+        "2026-07-31T14:25:10.110218Z",  # cryptography 50.0.0
+        "2026-09-21T17:59:05.362283Z",  # multidict 6.9.1
+        "2026-09-15T19:29:36.253420Z",  # urllib3 2.8.0
+        "2026-07-24T10:41:29.902061Z",  # urwid 4.0.7
+        "2026-09-15T19:35:02.264259Z",  # yarl 1.25.1
+    ):
+        assert final_upload in release_process, final_upload
 
 
 def test_runtime_locks_exclude_the_remediated_dependency_versions():
@@ -166,7 +192,7 @@ def test_runtime_locks_exclude_the_remediated_dependency_versions():
     }
 
     assert "cryptography>=50.0.0,<51.0" in core_input
-    assert "aiohttp>=3.14.3,<4.0" in dashboard_input
+    assert "aiohttp>=3.14.4,<4.0" in dashboard_input
     assert re.search(
         r"^cryptography==50\.0\.0 \\$", runtime_locks["production-universal-core"], re.MULTILINE
     )
@@ -174,12 +200,30 @@ def test_runtime_locks_exclude_the_remediated_dependency_versions():
         "production-universal-dashboard-nomadnet",
         "production-universal-all-features",
     ):
-        assert re.search(r"^aiohttp==3\.14\.3 \\$", runtime_locks[profile], re.MULTILINE)
-        assert re.search(r"^cryptography==50\.0\.0 \\$", runtime_locks[profile], re.MULTILINE)
+        for pin in (
+            r"aiohttp==3\.14\.4",
+            r"cryptography==50\.0\.0",
+            r"multidict==6\.9\.1",
+            r"urwid==4\.0\.7",
+            r"yarl==1\.25\.1",
+        ):
+            assert re.search(rf"^{pin} \\$", runtime_locks[profile], re.MULTILINE), (profile, pin)
+    for pin in (r"certifi==2026\.10\.18", r"urllib3==2\.8\.0"):
+        assert re.search(
+            rf"^{pin} \\$", runtime_locks["production-universal-all-features"], re.MULTILINE
+        ), pin
 
     combined = "\n".join(runtime_locks.values())
-    assert "aiohttp==3.14.1" not in combined
-    assert "cryptography==49.0.0" not in combined
+    for remediated in (
+        "aiohttp==3.14.1",
+        "aiohttp==3.14.3",
+        "certifi==2026.6.17",
+        "cryptography==49.0.0",
+        "multidict==6.7.1",
+        "urllib3==2.7.0",
+        "urwid==4.0.3",
+    ):
+        assert remediated not in combined, remediated
 
 
 def test_cyclonedx_release_sbom_is_verified_fail_closed(tmp_path):

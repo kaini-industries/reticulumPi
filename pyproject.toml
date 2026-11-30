@@ -21,7 +21,7 @@ nomadnet = [
     "nomadnet>=0.5,<2.0",
 ]
 dashboard = [
-    "aiohttp>=3.14.3,<4.0",
+    "aiohttp>=3.14.4,<4.0",
 ]
 lora = [
     "rnodeconf>=1.3.1,<2.0",
@@ -55,7 +55,7 @@ adsb = [
     "pyModeS>=2.0",
 ]
 dev = [
-    "aiohttp>=3.14.3,<4.0",
+    "aiohttp>=3.14.4,<4.0",
     "cryptography>=50.0.0,<51.0",
     # The full CI suite exercises MeshCore's expanded Ed25519 signing fallback.
     "PyNaCl>=1.5,<2.0",

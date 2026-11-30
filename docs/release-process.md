@@ -263,12 +263,27 @@ verification without importing PyYAML or executing the artifact. Install the man
 radio plugins preflight their complete tool list plus `rtl_test`. Mutable labels such as `latest`,
 `main`, and `nightly` are rejected.
 
-Regenerate all four locks with the reviewed uv version and the global cutoff below. The two
-package-scoped exceptions admit only reviewed security fixes: PyPI's final `aiohttp` 3.14.3
-artifact was uploaded at `2026-07-23T01:57:27.037320Z`, and its cutoff is the next whole second;
-the final `cryptography` 50.0.0 artifact was uploaded at `2026-07-31T14:25:10.110218Z`, and its
-cutoff is likewise the next whole second. Change any cutoff only in a dependency-update change
-that verifies the upstream artifact upload timestamps and reviews the resulting diff:
+Regenerate all four locks with the reviewed uv version and the global cutoff below. The
+package-scoped exceptions admit only reviewed security fixes, plus the one release a fix depends
+on. Each exception's cutoff is the next whole second after PyPI's final artifact upload for the
+admitted release:
+
+| Package | Admitted release | Final artifact upload | Reason |
+| --- | --- | --- | --- |
+| `aiohttp` | 3.14.4 | `2026-10-05T17:43:48.309643Z` | PYSEC-2026-4365 to 4371, 4389, 4391 to 4395, 4397 to 4400 |
+| `certifi` | 2026.10.18 | `2026-10-18T16:21:07.655710Z` | PYSEC-2026-4320 |
+| `cryptography` | 50.0.0 | `2026-07-31T14:25:10.110218Z` | reviewed security floor |
+| `multidict` | 6.9.1 | `2026-09-21T17:59:05.362283Z` | PYSEC-2026-4244 |
+| `urllib3` | 2.8.0 | `2026-09-15T19:29:36.253420Z` | PYSEC-2026-4175 to 4177 |
+| `urwid` | 4.0.7 | `2026-07-24T10:41:29.902061Z` | CVE-2026-103022 |
+| `yarl` | 1.25.1 | `2026-09-15T19:35:02.264259Z` | required by `aiohttp` 3.14.4; no advisory of its own |
+
+Change any cutoff only in a dependency-update change that verifies the upstream artifact upload
+timestamps and reviews the resulting diff. The build lock carries no package-scoped exception
+and is not covered by the CI dependency audit.
+
+Delete a lock before regenerating it. uv otherwise keeps the pins already in the output file, so
+a newly admitted transitive release is not picked up:
 
 ```bash
 uv --version  # expected for this lock generation: 0.9.14
@@ -280,14 +295,22 @@ uv pip compile constraints/production-universal-core.in \
 uv pip compile constraints/production-universal-dashboard-nomadnet.in \
   --python-version 3.11 --universal --generate-hashes --only-binary :all: \
   --exclude-newer 2026-07-11T00:00:00Z \
-  --exclude-newer-package aiohttp=2026-07-23T01:57:28Z \
+  --exclude-newer-package aiohttp=2026-10-05T17:43:49Z \
   --exclude-newer-package cryptography=2026-07-31T14:25:11Z \
+  --exclude-newer-package multidict=2026-09-21T17:59:06Z \
+  --exclude-newer-package urwid=2026-07-24T10:41:30Z \
+  --exclude-newer-package yarl=2026-09-15T19:35:03Z \
   --output-file constraints/production-universal-dashboard-nomadnet.txt
 uv pip compile constraints/production-universal-all-features.in \
   --python-version 3.11 --universal --generate-hashes \
   --exclude-newer 2026-07-11T00:00:00Z \
-  --exclude-newer-package aiohttp=2026-07-23T01:57:28Z \
+  --exclude-newer-package aiohttp=2026-10-05T17:43:49Z \
+  --exclude-newer-package certifi=2026-10-18T16:21:08Z \
   --exclude-newer-package cryptography=2026-07-31T14:25:11Z \
+  --exclude-newer-package multidict=2026-09-21T17:59:06Z \
+  --exclude-newer-package urllib3=2026-09-15T19:29:37Z \
+  --exclude-newer-package urwid=2026-07-24T10:41:30Z \
+  --exclude-newer-package yarl=2026-09-15T19:35:03Z \
   --output-file constraints/production-universal-all-features.txt
 uv pip compile constraints/production-universal-build.in \
   --python-version 3.11 --universal --generate-hashes --only-binary :all: \
