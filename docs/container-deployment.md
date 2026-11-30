@@ -14,8 +14,14 @@ gate blocks high/critical findings that have an available remediation. Python 3.
 contains the reviewed CPython fixes required by this release, so the image applies no local
 interpreter patch. The runtime verifier binds the image to that exact interpreter version and to
 the SHA-256 of its `html/parser.py` and `tarfile.py`; `html/parser.py` is byte-identical to Python
-3.14.7, and `tarfile.py` adds further extraction hardening on top of the reviewed fix. The complete
-report and actionable gate use no VEX suppression. The retired scanner bridge in
+3.14.7, and `tarfile.py` adds further extraction hardening on top of the reviewed fix.
+
+The complete report uses no VEX suppression. The actionable gate consumes one exact-product
+statement, `docker/security/python-3.14.10-cve-2026-119170.openvex.json`. CVE-2026-119170 affects
+only Python 3.14.10 with OpenSSL in FIPS mode, its fix (Python 3.14.11) had no official image on
+2026-11-30, and the runtime image has no OpenSSL FIPS provider; the runtime verifier fails the
+exported image if FIPS mode is on or a FIPS provider module is present. Remove the statement when
+the base image moves off Python 3.14.10. The retired scanner bridge in
 `docker/security/python-3.14.7-grype-db-bridge.openvex.json` remains only as the review record for
 an earlier Python 3.14.7 image digest and must not be re-enabled.
 

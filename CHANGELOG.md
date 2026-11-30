@@ -36,9 +36,12 @@ reused.
 - Continue reconnecting Meshtastic, MeshCore, Link Tester, and direct-GPS services with bounded
   backoff by default instead of permanently abandoning a temporarily unavailable peripheral.
 - Use the official digest-pinned Python 3.14.10 multi-architecture container base, whose native
-  standard library contains the required security fixes, without a local interpreter patch or VEX
-  suppression. The newer image also carries the Debian Trixie fixes for glibc, OpenSSL, apt,
-  gzip, pcre2, SQLite, perl, and zlib that the vulnerability gate requires.
+  standard library contains the required security fixes, without a local interpreter patch. The
+  newer image also carries the Debian Trixie fixes for glibc, OpenSSL, apt, gzip, pcre2, SQLite,
+  perl, and zlib that the vulnerability gate requires. The gate carries one temporary
+  exact-product statement for CVE-2026-119170, a FIPS-mode-only regression in Python 3.14.10 whose
+  fix is unreleased; the image has no OpenSSL FIPS provider, the runtime verifier checks that, and
+  complete reports remain unsuppressed.
 - Retire the v0.3.6 publication-workflow path and require an exact explicit `release` environment
   approval before any registry authentication. Administrator bypass is disabled and the exact
   `v0.3.7` tag is required at both protected environments; signed-candidate assembly and publication

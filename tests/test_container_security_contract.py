@@ -14,6 +14,7 @@ WORKFLOW = ROOT / ".github/workflows/ci.yml"
 DOCKERFILE = ROOT / "docker/Dockerfile"
 RUNTIME_VERIFIER = ROOT / "tools/verify_container_runtime.sh"
 VEX_PATH = "docker/security/python-3.14.7-grype-db-bridge.openvex.json"
+ACTIVE_VEX_PATH = "docker/security/python-3.14.10-cve-2026-119170.openvex.json"
 CURRENT_BASE_DIGEST = "f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604"
 RETIRED_BASE_DIGEST = "83c1cebb322d099ac9e3a3a532ba74b0146d702838b25e4c75c02fa81ffeb910"
 NATIVE_PARSER_SHA256 = "5c5ed245889135564e75dfed9a47aeb6b4d3e5a2e9614d918a986767e3747539"
@@ -115,8 +116,9 @@ def test_container_scans_publish_full_evidence_before_enforcing_actionable_gate(
         "severity-cutoff": "high",
         "only-fixed": True,
         "output-format": "table",
+        "vex": ACTIVE_VEX_PATH,
     }.items() <= gate["with"].items()
-    assert "vex" not in gate["with"]
+    assert (ROOT / ACTIVE_VEX_PATH).is_file()
     assert (ROOT / VEX_PATH).is_file()
 
     report_index = steps.index(report)
@@ -170,7 +172,9 @@ def test_native_fixed_stdlib_and_retired_scanner_bridge_are_bound_to_their_image
     assert NATIVE_PARSER_SHA256 in verifier
     assert NATIVE_TARFILE_SHA256 in verifier
     assert not list((ROOT / "docker/security").glob("patch_cpython_*.py"))
-    assert list((ROOT / "docker/security").glob("*.openvex.json")) == [ROOT / VEX_PATH]
+    assert sorted((ROOT / "docker/security").glob("*.openvex.json")) == sorted(
+        [ROOT / VEX_PATH, ROOT / ACTIVE_VEX_PATH]
+    )
 
     statements = {statement["vulnerability"]["name"]: statement for statement in vex["statements"]}
     assert statements.keys() == {
@@ -192,3 +196,40 @@ def test_native_fixed_stdlib_and_retired_scanner_bridge_are_bound_to_their_image
     assert RETIRED_NATIVE_TARFILE_SHA256 in statements["CVE-2026-11940"]["status_notes"]
     assert RETIRED_NATIVE_TARFILE_SHA256 in statements["CVE-2026-11972"]["status_notes"]
     assert RETIRED_NATIVE_TARFILE_SHA256 not in verifier
+
+
+def test_gate_exception_is_one_cve_bound_to_the_pinned_interpreter_and_runtime_probe() -> None:
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+    verifier = RUNTIME_VERIFIER.read_text(encoding="utf-8")
+    vex = json.loads((ROOT / ACTIVE_VEX_PATH).read_text(encoding="utf-8"))
+
+    assert len(vex["statements"]) == 1
+    statement = vex["statements"][0]
+    assert statement["vulnerability"] == {
+        "@id": "https://nvd.nist.gov/vuln/detail/CVE-2026-119170",
+        "name": "CVE-2026-119170",
+    }
+    assert statement["status"] == "not_affected"
+    assert statement["justification"] == "vulnerable_code_not_in_execute_path"
+    assert "FIPS" in statement["impact_statement"]
+
+    # The statement names the interpreter the Dockerfile pins and nothing else, so moving the
+    # base image to another Python release fails here until the statement is removed.
+    pinned = re.findall(r"^ARG PYTHON_TRIXIE_IMAGE=python:([0-9.]+)-slim-trixie@", dockerfile, re.M)
+    assert len(pinned) == 1
+    assert statement["products"] == [{"@id": f"pkg:generic/python@{pinned[0]}"}]
+    assert "subcomponents" not in statement["products"][0]
+
+    notes = statement["status_notes"]
+    assert "https://nvd.nist.gov/vuln/detail/CVE-2026-119170" in notes
+    assert CURRENT_BASE_DIGEST in notes
+    assert RETIRED_BASE_DIGEST not in notes
+    assert "Python 3.14.11" in notes
+    assert "Remove this statement as soon as" in notes
+    assert "do not extend it" in notes
+
+    # The justification is checked against the exported runtime image, not only asserted.
+    assert "_hashlib.get_fips_mode() == 0" in verifier
+    assert 'glob("**/ossl-modules/fips.so")' in verifier
+    assert "_hashlib.get_fips_mode()" in notes
+    assert "ossl-modules/fips.so" in notes

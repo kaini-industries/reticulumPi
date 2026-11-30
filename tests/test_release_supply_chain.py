@@ -439,6 +439,8 @@ def test_container_job_loads_then_validates_and_exports_one_runtime_image():
         "severity-cutoff": "high",
         "only-fixed": True,
         "output-format": "table",
+        # One exact-product statement; see docker/security/README.md for when to remove it.
+        "vex": "docker/security/python-3.14.10-cve-2026-119170.openvex.json",
         "grype-version": "v0.110.0",
         "cache-db": True,
     }
