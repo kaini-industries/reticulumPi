@@ -48,7 +48,10 @@ RuntimeDirectoryMode=0750
 MemoryHigh=1536M
 MemoryMax=2G
 TasksMax=2048
-CPUQuota=90%
+# CPUQuota is a percentage of one core, not of the machine. 360% lets the
+# service and its child processes use 3.6 of a Pi 5's four cores and leaves
+# the rest for rnsd and the OS.
+CPUQuota=360%
 
 [Install]
 WantedBy=multi-user.target

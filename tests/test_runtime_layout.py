@@ -38,6 +38,16 @@ def test_systemd_units_share_canonical_home_xdg_and_write_roots():
         assert "/home/reticulumpi" not in unit
 
 
+def test_service_cpu_quota_allows_more_than_one_core():
+    unit = (ROOT / "systemd/reticulumpi.service").read_text(encoding="utf-8")
+    quotas = re.findall(r"^CPUQuota=(\d+)%$", unit, re.MULTILINE)
+
+    # systemd reads CPUQuota as a percentage of one core. The unit's cgroup holds the main
+    # process, NomadNet, MeshChat, and the SDR decoders, so a value below 100% throttles all
+    # of them together to less than one of a Pi 5's four cores.
+    assert quotas == ["360"]
+
+
 def test_production_example_uses_explicit_canonical_paths():
     example = ROOT / "config" / "reticulumpi" / "config.example.yaml"
     text = example.read_text(encoding="utf-8")

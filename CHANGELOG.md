@@ -77,6 +77,9 @@ reused.
 - Stop LXMF releases before 1.3.0 from exhausting the service's thread limit on a busy network.
   Those releases start one thread per delivery announce to rewrite the whole outbound stamp-cost
   table; routers built through `create_lxm_router()` now save that table at most once a minute.
+- Raise the service CPU limit from `CPUQuota=90%` to `CPUQuota=360%`. systemd reads the value as a
+  percentage of one core, so the old limit held the main process, NomadNet, MeshChat, and the SDR
+  decoders together to less than one of a Pi 5's four cores.
 
 ### Pending promotion evidence
 
