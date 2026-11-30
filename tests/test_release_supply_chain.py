@@ -142,7 +142,12 @@ def test_lock_regeneration_uses_exact_reviewed_cutoff_timestamp():
         "production-universal-core": (cryptography_cutoff,),
         "production-universal-dashboard-nomadnet": dashboard_cutoffs,
         "production-universal-all-features": (*dashboard_cutoffs, certifi_cutoff, urllib3_cutoff),
-        "production-universal-build": (certifi_cutoff, setuptools_cutoff, urllib3_cutoff),
+        "production-universal-build": (
+            certifi_cutoff,
+            cryptography_cutoff,
+            setuptools_cutoff,
+            urllib3_cutoff,
+        ),
     }
     for profile in CONSTRAINT_PROFILES:
         header = (
@@ -159,7 +164,7 @@ def test_lock_regeneration_uses_exact_reviewed_cutoff_timestamp():
     assert release_process.count(cutoff) == len(CONSTRAINT_PROFILES)
     assert release_process.count(aiohttp_cutoff) == 2
     assert release_process.count(certifi_cutoff) == 2
-    assert release_process.count(cryptography_cutoff) == 3
+    assert release_process.count(cryptography_cutoff) == 4
     assert release_process.count(multidict_cutoff) == 2
     assert release_process.count(setuptools_cutoff) == 1
     assert release_process.count(urllib3_cutoff) == 2
@@ -241,7 +246,14 @@ def test_build_lock_excludes_the_remediated_tooling_versions():
     assert "setuptools==84.1.0" in project["project"]["optional-dependencies"]["dev"]
     for pin in (r"certifi==2026\.10\.18", r"setuptools==84\.1\.0", r"urllib3==2\.8\.0"):
         assert re.search(rf"^{pin} \\$", build_lock, re.MULTILINE), pin
-    for remediated in ("certifi==2026.6.17", "setuptools==83.0.0", "urllib3==2.7.0"):
+    # Linux-only pin: an audit run on another platform skips it, so assert it here.
+    assert re.search(r"^cryptography==50\.0\.0 ; .*sys_platform == 'linux' \\$", build_lock, re.M)
+    for remediated in (
+        "certifi==2026.6.17",
+        "cryptography==49.0.0",
+        "setuptools==83.0.0",
+        "urllib3==2.7.0",
+    ):
         assert remediated not in build_lock, remediated
 
 
@@ -361,6 +373,10 @@ def test_dependency_audit_uses_verified_disable_pip_action_interface():
     )
     assert audit_step["with"]["disable-pip"] is True
     assert audit_step["with"]["require-hashes"] is True
+    # Every lock is audited, including the build lock; a new profile must be added here too.
+    assert audit_step["with"]["inputs"].split() == [
+        f"constraints/{profile}.txt" for profile in CONSTRAINT_PROFILES
+    ]
     assert "internal-be-careful-extra-flags" not in audit_step["with"]
 
 

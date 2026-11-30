@@ -51,6 +51,7 @@ jobs:
             constraints/production-universal-core.txt
             constraints/production-universal-dashboard-nomadnet.txt
             constraints/production-universal-all-features.txt
+            constraints/production-universal-build.txt
           require-hashes: true
           disable-pip: true
           no-deps: true

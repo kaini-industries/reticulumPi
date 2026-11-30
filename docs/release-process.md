@@ -272,7 +272,7 @@ admitted release:
 | --- | --- | --- | --- |
 | `aiohttp` | 3.14.4 | `2026-10-05T17:43:48.309643Z` | PYSEC-2026-4365 to 4371, 4389, 4391 to 4395, 4397 to 4400 |
 | `certifi` | 2026.10.18 | `2026-10-18T16:21:07.655710Z` | PYSEC-2026-4320 |
-| `cryptography` | 50.0.0 | `2026-07-31T14:25:10.110218Z` | reviewed security floor |
+| `cryptography` | 50.0.0 | `2026-07-31T14:25:10.110218Z` | reviewed security floor (PYSEC-2026-3552) |
 | `multidict` | 6.9.1 | `2026-09-21T17:59:05.362283Z` | PYSEC-2026-4244 |
 | `setuptools` | 84.1.0 | `2026-10-19T20:11:43.489136Z` | GHSA-xmj3-9gf7-h52w; build lock only |
 | `urllib3` | 2.8.0 | `2026-09-15T19:29:36.253420Z` | PYSEC-2026-4175 to 4177 |
@@ -280,10 +280,13 @@ admitted release:
 | `yarl` | 1.25.1 | `2026-09-15T19:35:02.264259Z` | required by `aiohttp` 3.14.4; no advisory of its own |
 
 Change any cutoff only in a dependency-update change that verifies the upstream artifact upload
-timestamps and reviews the resulting diff. The build lock admits only `certifi`, `setuptools`,
-and `urllib3`. `setuptools` is pinned exactly, so its version must also change in
-`constraints/production-universal-build.in` and in both `pyproject.toml` entries. The CI
-dependency audit does not cover the build lock; run `pip-audit` against it after regenerating.
+timestamps and reviews the resulting diff. The build lock admits only `certifi`, `cryptography`,
+`setuptools`, and `urllib3`. `setuptools` is pinned exactly, so its version must also change in
+`constraints/production-universal-build.in` and in both `pyproject.toml` entries.
+
+The CI dependency audit covers all four locks. `pip-audit` skips pins whose platform marker does
+not match the machine it runs on, so a local audit on macOS or Windows misses Linux-only pins such
+as the build lock's `cryptography`; treat the CI result on Linux as authoritative.
 
 Delete a lock before regenerating it. uv otherwise keeps the pins already in the output file, so
 a newly admitted transitive release is not picked up:
@@ -319,6 +322,7 @@ uv pip compile constraints/production-universal-build.in \
   --python-version 3.11 --universal --generate-hashes --only-binary :all: \
   --exclude-newer 2026-07-11T00:00:00Z \
   --exclude-newer-package certifi=2026-10-18T16:21:08Z \
+  --exclude-newer-package cryptography=2026-07-31T14:25:11Z \
   --exclude-newer-package setuptools=2026-10-19T20:11:44Z \
   --exclude-newer-package urllib3=2026-09-15T19:29:37Z \
   --output-file constraints/production-universal-build.txt
