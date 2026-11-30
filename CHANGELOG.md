@@ -52,8 +52,9 @@ reused.
   after the protected hardware/soak wait before any registry write.
 - Raise the hash-locked production profiles past 23 published advisories: `aiohttp` 3.14.4
   (now also the declared minimum), `multidict` 6.9.1, `urwid` 4.0.7, `certifi` 2026.10.18, and
-  `urllib3` 2.8.0, with `yarl` 1.25.1 as required by the new `aiohttp`. No other pin changes, and
-  the core and build locks are unchanged.
+  `urllib3` 2.8.0, with `yarl` 1.25.1 as required by the new `aiohttp`. The build lock takes the
+  same `certifi` and `urllib3` releases and moves the exact `setuptools` build pin to 84.1.0. No
+  other pin changes, and the core lock is unchanged.
 - Reconcile all 52 historical audit rows with their merged PR/CI evidence, record an independent
   18/20 pre-tag dashboard audit, require physical acceptance on both supported Pi host tuples, and
   designate the final intended production tuple for one qualifying uninterrupted 72-hour soak.

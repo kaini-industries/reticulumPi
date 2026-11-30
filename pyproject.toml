@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools==83.0.0", "setuptools-scm==10.2.0", "wheel==0.47.0"]
+requires = ["setuptools==84.1.0", "setuptools-scm==10.2.0", "wheel==0.47.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -68,7 +68,7 @@ dev = [
     "pynmea2>=1.19,<2.0",
     "sgp4>=2.20,<3.0",
     "build>=1.4,<2.0",
-    "setuptools==83.0.0",
+    "setuptools==84.1.0",
     "setuptools-scm==10.2.0",
     "twine>=6.2,<7.0",
     "wheel==0.47.0",

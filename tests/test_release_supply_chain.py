@@ -47,7 +47,7 @@ def test_setuptools_scm_is_the_project_version_source():
     assert project["project"]["dynamic"] == ["version"]
     assert "version" not in project["project"]
     assert project["build-system"]["requires"] == [
-        "setuptools==83.0.0",
+        "setuptools==84.1.0",
         "setuptools-scm==10.2.0",
         "wheel==0.47.0",
     ]
@@ -127,6 +127,7 @@ def test_lock_regeneration_uses_exact_reviewed_cutoff_timestamp():
     certifi_cutoff = "--exclude-newer-package certifi=2026-10-18T16:21:08Z"
     cryptography_cutoff = "--exclude-newer-package cryptography=2026-07-31T14:25:11Z"
     multidict_cutoff = "--exclude-newer-package multidict=2026-09-21T17:59:06Z"
+    setuptools_cutoff = "--exclude-newer-package setuptools=2026-10-19T20:11:44Z"
     urllib3_cutoff = "--exclude-newer-package urllib3=2026-09-15T19:29:37Z"
     urwid_cutoff = "--exclude-newer-package urwid=2026-07-24T10:41:30Z"
     yarl_cutoff = "--exclude-newer-package yarl=2026-09-15T19:35:03Z"
@@ -141,7 +142,7 @@ def test_lock_regeneration_uses_exact_reviewed_cutoff_timestamp():
         "production-universal-core": (cryptography_cutoff,),
         "production-universal-dashboard-nomadnet": dashboard_cutoffs,
         "production-universal-all-features": (*dashboard_cutoffs, certifi_cutoff, urllib3_cutoff),
-        "production-universal-build": (),
+        "production-universal-build": (certifi_cutoff, setuptools_cutoff, urllib3_cutoff),
     }
     for profile in CONSTRAINT_PROFILES:
         header = (
@@ -151,16 +152,17 @@ def test_lock_regeneration_uses_exact_reviewed_cutoff_timestamp():
         assert cutoff in command, profile
         for package_cutoff in expected_package_cutoffs[profile]:
             assert package_cutoff in command, profile
-        # No profile carries an exception beyond the reviewed ones; the build lock carries none.
+        # No profile carries an exception beyond the reviewed ones.
         assert command.count("--exclude-newer-package") == len(expected_package_cutoffs[profile])
 
     release_process = (ROOT / "docs/release-process.md").read_text(encoding="utf-8")
     assert release_process.count(cutoff) == len(CONSTRAINT_PROFILES)
     assert release_process.count(aiohttp_cutoff) == 2
-    assert release_process.count(certifi_cutoff) == 1
+    assert release_process.count(certifi_cutoff) == 2
     assert release_process.count(cryptography_cutoff) == 3
     assert release_process.count(multidict_cutoff) == 2
-    assert release_process.count(urllib3_cutoff) == 1
+    assert release_process.count(setuptools_cutoff) == 1
+    assert release_process.count(urllib3_cutoff) == 2
     assert release_process.count(urwid_cutoff) == 2
     assert release_process.count(yarl_cutoff) == 2
     assert release_process.count("--output-file constraints/production-universal-") == 4
@@ -170,6 +172,7 @@ def test_lock_regeneration_uses_exact_reviewed_cutoff_timestamp():
         "2026-10-18T16:21:07.655710Z",  # certifi 2026.10.18
         "2026-07-31T14:25:10.110218Z",  # cryptography 50.0.0
         "2026-09-21T17:59:05.362283Z",  # multidict 6.9.1
+        "2026-10-19T20:11:43.489136Z",  # setuptools 84.1.0
         "2026-09-15T19:29:36.253420Z",  # urllib3 2.8.0
         "2026-07-24T10:41:29.902061Z",  # urwid 4.0.7
         "2026-09-15T19:35:02.264259Z",  # yarl 1.25.1
@@ -224,6 +227,22 @@ def test_runtime_locks_exclude_the_remediated_dependency_versions():
         "urwid==4.0.3",
     ):
         assert remediated not in combined, remediated
+
+
+def test_build_lock_excludes_the_remediated_tooling_versions():
+    build_input = (ROOT / "constraints/production-universal-build.in").read_text(encoding="utf-8")
+    build_lock = (ROOT / "constraints/production-universal-build.txt").read_text(encoding="utf-8")
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        project = tomllib.load(handle)
+
+    # The exact setuptools pin lives in three places that must move together.
+    assert "setuptools==84.1.0" in build_input.splitlines()
+    assert "setuptools==84.1.0" in project["build-system"]["requires"]
+    assert "setuptools==84.1.0" in project["project"]["optional-dependencies"]["dev"]
+    for pin in (r"certifi==2026\.10\.18", r"setuptools==84\.1\.0", r"urllib3==2\.8\.0"):
+        assert re.search(rf"^{pin} \\$", build_lock, re.MULTILINE), pin
+    for remediated in ("certifi==2026.6.17", "setuptools==83.0.0", "urllib3==2.7.0"):
+        assert remediated not in build_lock, remediated
 
 
 def test_cyclonedx_release_sbom_is_verified_fail_closed(tmp_path):
