@@ -15,7 +15,7 @@ git clone https://github.com/kaini-industries/reticulumPi.git
 cd reticulumPi
 make dev            # creates venv + installs in editable mode with dev deps
 make test           # parallel full suite
-make test-serial    # serial coverage/debug lane
+make test-serial    # serial run for debugging
 make lint           # runs ruff linter
 make format-check   # verifies committed formatting
 make format         # auto-format code with ruff
@@ -70,7 +70,7 @@ Open a GitHub issue tagged `[Feature Request]` with:
 
 - **Formatter/Linter**: [ruff](https://docs.astral.sh/ruff/) (configuration in `pyproject.toml`)
 - **Line length**: 100 characters
-- **Target**: Python 3.11+; CI also covers Python 3.12, 3.13, and 3.14
+- **Target**: Python 3.11+; CI runs Python 3.11 and 3.12
 - **Imports**: stdlib first, third-party second, local third (ruff enforces this)
 - **Type hints**: Encouraged but not required (the codebase uses them inconsistently)
 - **Docstrings**: Required for public classes and methods; Google style preferred

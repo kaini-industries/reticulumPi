@@ -15,6 +15,7 @@ import aiohttp.web
 import pytest
 from aiohttp.test_utils import make_mocked_request
 
+from reticulumpi import __version__ as runtime_version
 from reticulumpi.builtin_plugins.web_dashboard import assets as assets_module
 from reticulumpi.builtin_plugins.web_dashboard.assets import (
     AssetManifestError,
@@ -486,6 +487,17 @@ def test_wheel_package_data_includes_generated_asset_directory():
         package_data = tomllib.load(handle)["tool"]["setuptools"]["package-data"]["reticulumpi"]
 
     assert "builtin_plugins/web_dashboard/static/assets/*" in package_data
+
+
+@pytest.mark.asyncio
+async def test_service_worker_version_comes_from_package_metadata():
+    assert not (STATIC_ROOT / "version.js").exists()
+
+    response = await _serve_static(SimpleNamespace(match_info={"asset_path": "version.js"}))
+
+    assert response.content_type == "application/javascript"
+    assert response.headers["Cache-Control"] == "no-cache"
+    assert response.text == f"var APP_VERSION = {json.dumps(runtime_version)};\n"
 
 
 def test_browser_fixture_accepts_pep440_local_service_worker_versions():

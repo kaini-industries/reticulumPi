@@ -81,10 +81,8 @@ fix after Leaflet initializes.
 The current generated coordinator is approximately 68.4 KiB uncompressed.
 The locally measured critical shell uses four static requests and approximately
 52 KiB compressed, below the six-request and 180 KiB gates. These figures are a
-development-worktree measurement. The Chromium performance lane additionally
-passes the 1 Mbps/150 ms RTT, LCP, INP, CLS, long-task, and normal-UI frame-rate
-budgets and attaches its measurements as JSON. Neither result substitutes for
-the signed release artifact, Lighthouse, or reference-device gates.
+development-worktree measurement. They do not substitute for a measurement on
+the reference device.
 
 `tests/test_dashboard_feature_loading.py` verifies the availability/open gates,
 first-payload replay, tombstones, and absence of optional feature requests at

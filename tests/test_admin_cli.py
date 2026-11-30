@@ -828,3 +828,19 @@ def test_compatibility_launchers_only_use_a_fixed_root_owned_administrator():
             "git pull",
         ):
             assert forbidden not in script
+
+
+def test_source_version_is_read_without_executing_bundle_code(tmp_path):
+    bundle = tmp_path / "reticulumpi-sdist"
+    version_file = bundle / "src/reticulumpi/_version.py"
+    version_file.parent.mkdir(parents=True)
+    (bundle / "pyproject.toml").write_text(
+        '[project]\nname = "reticulumpi"\ndynamic = ["version"]\n',
+        encoding="utf-8",
+    )
+    version_file.write_text(
+        "raise RuntimeError('must not execute')\n__version__ = version = '0.3.0'\n",
+        encoding="utf-8",
+    )
+
+    assert admin._source_metadata(bundle) == ("0.3.0", bundle)

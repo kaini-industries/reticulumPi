@@ -27,8 +27,8 @@ set carried by the signed ReticulumPi bundle.
 - **Persistent identity** -- stable cryptographic identity across restarts
 - **Shared or standalone mode** -- coexists with `rnsd` or runs interfaces directly
 - **Deployment automation** -- bootstrap script, systemd service, Docker support
-- **CI/CD** -- configured lint, format, package, container, and test lanes for Python
-  3.11--3.14; release approval additionally requires signed artifacts and hardware evidence
+- **CI** -- lint, format, packaging, container, dashboard browser, and test lanes on Python 3.11
+  and 3.12
 - **No Reticulum fork** -- installs `rns` as a pip dependency, always upgradeable
 
 ## Documentation
@@ -55,8 +55,8 @@ set carried by the signed ReticulumPi bundle.
 
 ### Core
 
-- Python 3.11--3.14 for development and CI; production uses Python 3.11 on Bookworm or
-  Python 3.12 on Ubuntu Noble
+- Python 3.11 or newer; CI and production use Python 3.11 on Bookworm and Python 3.12 on
+  Ubuntu Noble
 - Raspberry Pi 5 (ARM64) with either 64-bit Raspberry Pi OS Bookworm or Ubuntu 24.04 LTS
   Noble for production; Linux/macOS are supported development environments
 - System packages: `python3`, `python3-venv`, `python3-pip`, `git`
@@ -883,7 +883,7 @@ reticulumPi/
 ├── Makefile                        # install, dev, test, lint, format targets
 ├── LICENSE                         # MIT license
 ├── CHANGELOG.md                    # Version history
-├── .github/workflows/ci.yml       # GitHub Actions: Python 3.11-3.14 + release gates
+├── .github/workflows/ci.yml       # GitHub Actions: lint, tests on Python 3.11 and 3.12
 ├── CONTRIBUTING.md                 # How to contribute
 ├── SECURITY.md                     # Security policy and best practices
 ├── docs/
