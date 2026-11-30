@@ -163,15 +163,20 @@ docker run --rm \
     ! command -v sudo
     ! command -v systemctl
     python -c '\''
+import _hashlib
 import importlib.util
 from hashlib import sha256
 from pathlib import Path
 import sys
 
-assert sys.version_info[:3] == (3, 14, 7)
+assert sys.version_info[:3] == (3, 14, 10)
 
 for name in ("ensurepip", "pip", "setuptools", "wheel"):
     assert importlib.util.find_spec(name) is None, name
+
+# The gate accepts CVE-2026-119170 only while OpenSSL FIPS mode is unavailable here.
+assert _hashlib.get_fips_mode() == 0
+assert not list(Path("/usr").glob("**/ossl-modules/fips.so"))
 
 parser_path = Path("/usr/local/lib/python3.14/html/parser.py")
 assert sha256(parser_path.read_bytes()).hexdigest() == (
@@ -179,7 +184,7 @@ assert sha256(parser_path.read_bytes()).hexdigest() == (
 )
 tarfile_path = Path("/usr/local/lib/python3.14/tarfile.py")
 assert sha256(tarfile_path.read_bytes()).hexdigest() == (
-    "3c8d585a77d7d376aea66e5e11a4d53c2605100d4c05a71b5385ed54bc526f51"
+    "0f521ef8759f672841632bce6189f805d5420db9fe7f41a00db81b6150207cc7"
 )
 '\''
     test ! -e /src

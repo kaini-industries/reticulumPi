@@ -35,10 +35,13 @@ reused.
   consumers, and keep SDK-internal reconnects from bypassing lease identity validation.
 - Continue reconnecting Meshtastic, MeshCore, Link Tester, and direct-GPS services with bounded
   backoff by default instead of permanently abandoning a temporarily unavailable peripheral.
-- Use the official digest-pinned Python 3.14.7 multi-architecture container base, whose native
-  standard library contains the required security fixes, without a local interpreter patch; an
-  exact-product temporary VEX bridges current scanner-data lag while full reports remain
-  unsuppressed.
+- Use the official digest-pinned Python 3.14.10 multi-architecture container base, whose native
+  standard library contains the required security fixes, without a local interpreter patch. The
+  newer image also carries the Debian Trixie fixes for glibc, OpenSSL, apt, gzip, pcre2, SQLite,
+  perl, and zlib that the vulnerability gate requires. The gate carries one temporary
+  exact-product statement for CVE-2026-119170, a FIPS-mode-only regression in Python 3.14.10 whose
+  fix is unreleased; the image has no OpenSSL FIPS provider, the runtime verifier checks that, and
+  complete reports remain unsuppressed.
 - Retire the v0.3.6 publication-workflow path and require an exact explicit `release` environment
   approval before any registry authentication. Administrator bypass is disabled and the exact
   `v0.3.7` tag is required at both protected environments; signed-candidate assembly and publication
@@ -47,6 +50,12 @@ reused.
   reject later replacement dispatches without letting them replace or sabotage the authoritative
   earliest run, require integer attempt-1 provenance offline, and recheck live upstream run identity
   after the protected hardware/soak wait before any registry write.
+- Raise the hash-locked production profiles past 23 published advisories: `aiohttp` 3.14.4
+  (now also the declared minimum), `multidict` 6.9.1, `urwid` 4.0.7, `certifi` 2026.10.18, and
+  `urllib3` 2.8.0, with `yarl` 1.25.1 as required by the new `aiohttp`. The build lock takes the
+  same `certifi` and `urllib3` releases, moves the exact `setuptools` build pin to 84.1.0, and
+  moves its Linux-only `cryptography` pin to 50.0.0. No other pin changes, and the core lock is
+  unchanged. The dependency audit now covers the build lock as well.
 - Reconcile all 52 historical audit rows with their merged PR/CI evidence, record an independent
   18/20 pre-tag dashboard audit, require physical acceptance on both supported Pi host tuples, and
   designate the final intended production tuple for one qualifying uninterrupted 72-hour soak.

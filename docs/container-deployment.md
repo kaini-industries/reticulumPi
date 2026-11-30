@@ -1,20 +1,29 @@
 # Container Deployment
 
 The production image consumes an already-built ReticulumPi wheel and installs it into a
-compiler-free Debian Trixie/Python 3.14.7 runtime with hash-locked Dashboard/NomadNet dependencies.
+compiler-free Debian Trixie/Python 3.14.10 runtime with hash-locked Dashboard/NomadNet dependencies.
 It does not build from the source tree. It runs as fixed UID/GID 10001 under `tini`. All stages
 use the official multi-architecture image digest
-`sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6` pinned by
+`sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604` pinned by
 `PYTHON_TRIXIE_IMAGE`; updating that digest is an explicit release change and requires rebuilding
 and qualifying both ARM64 and AMD64 images.
 
 The final runtime removes pip, setuptools, wheel, and `ensurepip` after the wheel and its locked
 dependencies pass `pip check`. CI retains a complete vulnerability report, while the release
-gate blocks high/critical findings that have an available remediation. Python 3.14.7 natively
+gate blocks high/critical findings that have an available remediation. Python 3.14.10 natively
 contains the reviewed CPython fixes required by this release, so the image applies no local
-interpreter patch. The complete report and actionable gate use no VEX suppression. The retired
-scanner bridge in `docker/security/python-3.14.7-grype-db-bridge.openvex.json` remains only as the
-review record for the previous image digest and must not be re-enabled.
+interpreter patch. The runtime verifier binds the image to that exact interpreter version and to
+the SHA-256 of its `html/parser.py` and `tarfile.py`; `html/parser.py` is byte-identical to Python
+3.14.7, and `tarfile.py` adds further extraction hardening on top of the reviewed fix.
+
+The complete report uses no VEX suppression. The actionable gate consumes one exact-product
+statement, `docker/security/python-3.14.10-cve-2026-119170.openvex.json`. CVE-2026-119170 affects
+only Python 3.14.10 with OpenSSL in FIPS mode, its fix (Python 3.14.11) had no official image on
+2026-11-30, and the runtime image has no OpenSSL FIPS provider; the runtime verifier fails the
+exported image if FIPS mode is on or a FIPS provider module is present. Remove the statement when
+the base image moves off Python 3.14.10. The retired scanner bridge in
+`docker/security/python-3.14.7-grype-db-bridge.openvex.json` remains only as the review record for
+an earlier Python 3.14.7 image digest and must not be re-enabled.
 
 From a development checkout, build exactly one wheel before invoking Compose:
 
