@@ -147,6 +147,11 @@ _FALLBACK_JOKES = [
 ]
 
 
+def _identity_hex(value: object) -> str:
+    """Reduce an identity written as ``<aabb…>``, ``AABB…`` or ``aabb…`` to bare lowercase hex."""
+    return str(value).strip().strip("<>").replace(" ", "").lower()
+
+
 class InfoBot(PluginBase):
     """Responds to LXMF command messages with information from the internet."""
 
@@ -947,10 +952,14 @@ class InfoBot(PluginBase):
             return "\n".join(lines)
 
         # Admin-only commands: add/remove
-        admin_ids = self.config.get("admin_identities", [])
+        # The sender arrives as RNS.prettyhexrep() output ("<hex>"), while an
+        # operator writes plain hex in the configuration, so compare digits only.
+        admin_ids = {
+            _identity_hex(entry) for entry in self.config.get("admin_identities") or []
+        } - {""}
         if not admin_ids:
             return "No admin_identities configured. Cannot modify page auth."
-        if sender not in admin_ids:
+        if _identity_hex(sender) not in admin_ids:
             return "Admin access required for add/remove."
 
         if subcmd == "add":
