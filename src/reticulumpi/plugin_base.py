@@ -79,6 +79,11 @@ class PluginBase(ABC):
     # opt into a larger host-side start budget.  The application still clamps
     # this value to its global startup deadline.
     plugin_start_timeout_seconds: float | None = None
+    # RTL-SDR consumers declare how they use a dongle: "dedicated" (the plugin
+    # holds one for itself) or "shared" (the SDR scheduler arbitrates it).  The
+    # application refuses to start a dedicated plugin on a dongle that another
+    # plugin is also assigned.  None means the plugin does not use an RTL-SDR.
+    sdr_dongle_use: str | None = None
 
     broadcast_tier: int | None = None
     broadcast_keys: str | list[str] | None = None

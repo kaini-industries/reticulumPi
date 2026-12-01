@@ -55,6 +55,7 @@ from reticulumpi.process_supervisor import (
     ProcessSpec,
     RestartPolicy,
 )
+from reticulumpi.rtlsdr import DONGLE_DEDICATED
 
 
 EVENT_SPECTRUM_SWEEP = events.SPECTRUM_SWEEP
@@ -125,6 +126,7 @@ class SpectrumScanner(PluginBase):
     plugin_name = "spectrum_scanner"
     plugin_version = "0.1.0"
     plugin_description = "RTL-SDR spectrum sweep + waterfall feed"
+    sdr_dongle_use = DONGLE_DEDICATED
     broadcast_tier = None
     broadcast_keys = "spectrum"
     _PRESET_SWITCH_COOLDOWN = 3.0

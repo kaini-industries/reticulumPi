@@ -7,8 +7,12 @@ Two base classes in the parent directory:
 - **SignalPluginBase** (`signal_plugin_base.py`): for RTL-SDR plugins -- adds dongle scheduling,
   subprocess lifecycle, snapshot caching. Used by: ais_receiver, acars_decoder,
   noaa_apt_decoder, radiosonde_tracker, weather_alert, ism_decoder
-- **PluginBase (direct SDR)**: adsb_radar, spectrum_scanner, lora_scanner, fm_receiver inherit
-  from PluginBase directly and manage their own RTL-SDR dongles outside the scheduler
+- **PluginBase (direct SDR)**: adsb_radar, spectrum_scanner and lora_scanner inherit from
+  PluginBase directly and hold their own RTL-SDR dongle outside the scheduler. fm_receiver
+  also inherits from PluginBase but registers with the scheduler as a background signal
+- Every RTL-SDR plugin declares `sdr_dongle_use` (`"dedicated"` or `"shared"`). The app
+  blocks a dedicated plugin whose dongle is also assigned to another plugin
+  (`rtlsdr.dedicated_dongle_conflicts`)
 
 ## Dashboard Integration
 

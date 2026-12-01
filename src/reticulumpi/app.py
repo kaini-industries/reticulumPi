@@ -24,7 +24,12 @@ from reticulumpi.migrations import get_migration_metrics, migrate_target
 from reticulumpi.plugin_base import PluginBase, PluginHealth, PluginState
 from reticulumpi.plugin_loader import PluginLoader
 from reticulumpi.rns_config import RNSConfigError, parse_enabled_rns_serial_interfaces
-from reticulumpi.rtlsdr import get_lease_metrics
+from reticulumpi.rtlsdr import (
+    DongleAssignment,
+    dedicated_dongle_conflicts,
+    get_lease_metrics,
+    plugin_dongle_assignment,
+)
 from reticulumpi.runtime_metrics import get_runtime_metrics
 from reticulumpi.sdr_scheduler import SdrScheduler
 from reticulumpi.serial_devices import (
@@ -200,6 +205,7 @@ class ReticulumPiApp:
 
         start_order = self._topo_sort_plugins()
         self._block_dependency_cycles()
+        self._block_dedicated_dongle_conflicts()
         for name in start_order:
             plugin = self.plugins[name]
             if plugin.plugin_state == PluginState.BLOCKED:
@@ -1195,7 +1201,9 @@ class ReticulumPiApp:
                 )
                 raise RuntimeError(f"Cannot enable plugin '{name}': {metadata_problem}")
 
-            problem = self._hard_dependency_problem(instance)
+            problem = self._dongle_conflict_for(name, instance)
+            if problem is None:
+                problem = self._hard_dependency_problem(instance)
             if problem is not None:
                 instance.mark_blocked(problem)
                 self._record_plugin_state(name, instance)
@@ -1487,6 +1495,62 @@ class ReticulumPiApp:
                 {"name": name, "reason": reason},
             )
 
+    @staticmethod
+    def _startup_dongle_blocks(assignments: list[DongleAssignment]) -> dict[str, str]:
+        """Return ``{plugin: reason}`` for the plugins a start must refuse.
+
+        Only the dedicated plugins of a conflict are refused: plugins that go
+        through the scheduler can still share the dongle among themselves.
+        """
+
+        conflicts = dedicated_dongle_conflicts(assignments)
+        return {
+            item.plugin: conflicts[item.plugin]
+            for item in assignments
+            if item.dedicated and item.plugin in conflicts
+        }
+
+    def _block_dedicated_dongle_conflicts(self) -> None:
+        """Block dedicated RTL-SDR plugins whose dongle another plugin is assigned."""
+
+        assignments = [
+            assignment
+            for name, plugin in self.plugins.items()
+            if plugin.plugin_state != PluginState.BLOCKED
+            and (assignment := plugin_dongle_assignment(name, plugin, plugin.config)) is not None
+        ]
+        for name, reason in self._startup_dongle_blocks(assignments).items():
+            plugin = self.plugins[name]
+            plugin.mark_blocked(reason)
+            self._record_plugin_state(name, plugin)
+            self._failed_plugins.append((name, reason))
+            log.error("Blocked plugin '%s': %s", name, reason)
+            self.event_bus.publish(
+                events.PLUGIN_BLOCKED,
+                {"name": name, "reason": reason},
+            )
+
+    def _dongle_conflict_for(self, name: str, candidate: PluginBase) -> str | None:
+        """Return why *candidate* may not join the registered RTL-SDR plugins.
+
+        Plugins that are already registered keep their dongle, so the plugin
+        being enabled is the one refused, whichever side is dedicated.
+        """
+
+        own = plugin_dongle_assignment(name, candidate, candidate.config)
+        if own is None:
+            return None
+        with self._plugins_lock:
+            registered = dict(self.plugins)
+        assignments = [own]
+        for other_name, other in registered.items():
+            if other_name == name or other.plugin_state == PluginState.BLOCKED:
+                continue
+            assignment = plugin_dongle_assignment(other_name, other, other.config)
+            if assignment is not None:
+                assignments.append(assignment)
+        return dedicated_dongle_conflicts(assignments).get(name)
+
     def _print_startup_report(self) -> None:
         """Log a human-readable summary of the running system."""
         log.info("=== ReticulumPi v%s ===", self._get_version())
@@ -1564,6 +1628,20 @@ class ReticulumPiApp:
                     ok = False
         else:
             print("No plugins enabled in config.")
+
+        assignments = [
+            assignment
+            for name, cfg in sorted(enabled.items())
+            if name in available
+            and (assignment := plugin_dongle_assignment(name, available[name], cfg)) is not None
+        ]
+        dongle_blocks = self._startup_dongle_blocks(assignments)
+        if dongle_blocks:
+            print()
+            print("RTL-SDR dongle check:")
+            for name, reason in sorted(dongle_blocks.items()):
+                print(f"  {name}: CONFLICT — {reason}")
+            ok = False
 
         return ok
 
