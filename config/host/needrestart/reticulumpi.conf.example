@@ -1,0 +1,15 @@
+# Optional. Install as /etc/needrestart/conf.d/reticulumpi.conf (owner root, mode 0644).
+# It applies the next time needrestart runs; nothing needs to be restarted.
+#
+# needrestart restarts a service after a package upgrade replaces a library
+# that service has loaded, and unattended-upgrades runs it without asking
+# (the default on Ubuntu). That restarts the node's radio services at whatever
+# time the daily upgrade happens to run. These two lines keep both services
+# out of the automatic restart. needrestart still lists them as needing one.
+#
+# They then keep running the old library until you restart them, so do it
+# yourself at a time that suits the node:
+#   sudo needrestart -r l        # list services still running old libraries
+#   sudo systemctl restart rnsd.service reticulumpi.service
+$nrconf{override_rc}{qr(^reticulumpi\.service$)} = 0;
+$nrconf{override_rc}{qr(^rnsd\.service$)} = 0;
