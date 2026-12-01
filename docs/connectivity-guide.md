@@ -154,6 +154,7 @@ A real-world test achieved a **15.75 km usable SSH link at 2.6 kbps** using stan
 You can connect **multiple RNode devices** to a single Pi (one per USB port), each on a different frequency. Reticulum will mesh traffic across all of them.
 
 Use a stable `/dev/serial/by-id/...` path or dedicated udev symlink for every physical radio.
+[Host configuration examples](host-configuration.md) has udev rules that create those symlinks.
 ReticulumPi reserves enabled RNS serial interfaces and gives each application gateway exclusive
 ownership of its USB parent. A duplicate RNode, Meshtastic, MeshCore, link-tester, or direct-GPS
 assignment fails closed instead of letting two libraries contend for one device. Do not use tty

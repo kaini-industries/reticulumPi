@@ -1,0 +1,16 @@
+# DHCP and DNS for hotspot clients.
+#
+# Example only. Install as /etc/dnsmasq.conf. The addresses match
+# 10-wlan0-ap.network.example; change both together.
+# The captive portal plugin adds its own file under /etc/dnsmasq.d/.
+interface=wlan0
+bind-interfaces
+dhcp-range=10.0.0.10,10.0.0.50,255.255.255.0,24h
+# Router and DNS server handed to clients: the access point itself.
+dhcp-option=3,10.0.0.1
+dhcp-option=6,10.0.0.1
+# Forward other lookups to systemd-resolved.
+server=127.0.0.53
+no-resolv
+dhcp-authoritative
+log-dhcp
