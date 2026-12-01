@@ -59,9 +59,10 @@ The health probe requires the current application readiness marker, the recorded
 process identity, and a successful bounded `rnstatus` query. A stale marker therefore cannot
 conceal a dead or PID-reused daemon. The entrypoint also detects `rnsd` exit/zombie state,
 deletes both runtime markers, and terminates ReticulumPi so the restart policy recovers the pair
-together. Release verification deliberately kills `rnsd` and requires exit within 15 seconds.
+together. `tools/verify_container_runtime.sh` deliberately kills `rnsd` and requires exit within
+15 seconds.
 
-The published runtime contains no MeshChat or native radio executables. Derived images that add
+The runtime image contains no MeshChat or native radio executables. Derived images that add
 them must mount a read-only, root-owned external-artifact manifest and retain required mode.
 
 ## Networking and hardware
@@ -87,8 +88,7 @@ use a Linux host or VM.
 
 Record the identity hash, create representative message/dashboard state, recreate the
 container without removing volumes, then confirm the same identity, database rows, NomadNet
-content, and dashboard secrets. Release CI and ARM64 hardware qualification must record this
-evidence; a successful local image build alone does not satisfy the persistence gate.
+content, and dashboard secrets. A successful local image build alone does not show persistence.
 
 The CI recreation probe runs both architectures with a read-only root filesystem, all Linux
 capabilities dropped, `no-new-privileges`, a PID limit, no external network, and bounded runtime
@@ -97,30 +97,8 @@ contract, readiness file, dashboard shell, authenticated API boundary, graceful 
 SQLite integrity, mode-`0600` identity/secrets/databases, and exact durable-state continuity.
 Symbolic links or special files anywhere in the probed durable paths fail the gate.
 
-A separate digest-pinned Debian Bookworm/Python 3.11 fixture boots systemd as PID 1. A second
-digest-pinned Ubuntu Noble/Python 3.12 fixture exercises the production host tuple. The release
-job cannot run unless that fixture reaches a healthy system state, executes a real unit, verifies
-the installed unit set, and passes the administrator's transactional install, failed-upgrade,
-interrupted-recovery, ownership, custom-root, archive, and rollback regressions. A runner that
-cannot provide the required isolated privileged systemd fixture fails the gate; it does not skip
-publication checks.
+## Images
 
-## Image release requirements
-
-Stable images are built for `linux/arm64` and `linux/amd64` from the same signed source and
-wheel, use a digest-pinned base, include an SBOM/provenance record, and are promoted without
-rebuilding after qualification. The image contains no sudo, systemd, source checkout, build
-toolchain, or host control broker.
-
-For a signed tag, the protected publication job downloads the two already-validated Docker save
-archives. It checks the archive sidecar hash, single image tag, Linux OS, and architecture before
-staging them. Promotion then loads those exact bytes, refuses an existing version or
-architecture tag, pushes immutable per-architecture tags, creates the versioned GHCR manifest,
-and records the registry digest in the release notes and GitHub attestation. The publication
-path contains no `docker build` or `docker save` operation.
-
-Pull by the release digest when immutability matters:
-
-```bash
-docker pull ghcr.io/OWNER/reticulumpi@sha256:<RELEASE-MANIFEST-DIGEST>
-```
+No images are published. Build the image locally as shown above. It is built for `linux/arm64`
+and `linux/amd64` from one wheel on a digest-pinned base, and contains no sudo, systemd, source
+checkout, build toolchain, or host control broker.

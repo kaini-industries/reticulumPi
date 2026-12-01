@@ -10,11 +10,10 @@ installation, path, authentication, or security guidance.
 
 ## [Unreleased]
 
-The 0.2.5–0.3.1 entries describe unpromoted release candidates. The current 0.3.7 entry is a
-pre-tag readiness plan and does not become an exact candidate until its signed tag and bound
-artifacts exist. Promotion still requires exact signatures, CI records, hardware qualification,
-and approvals. Versions 0.3.2–0.3.6 were withdrawn after failed qualification and will not be
-reused.
+The 0.2.5–0.3.1 entries describe unpromoted release candidates. Versions 0.3.2–0.3.6 were
+withdrawn after failed qualification and will not be reused. The offline-signed release pipeline
+was retired in November 2026 without publishing a release, so the 0.3.7 entry records source
+changes rather than a promoted artifact.
 
 ## [0.3.7] - Unreleased
 

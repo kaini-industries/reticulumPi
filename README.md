@@ -46,7 +46,7 @@ set carried by the signed ReticulumPi bundle.
 | **[Upgrade and Rollback](docs/upgrade-and-rollback.md)** | Transactional releases, backups, and recovery |
 | **[Container Deployment](docs/container-deployment.md)** | Persistent data, networking, and hardware access |
 | **[Dashboard Operations](docs/dashboard-operations.md)** | Authentication, TLS, local tokens, and recovery |
-| **[Hardware Validation](docs/hardware-validation.md)** | Raspberry Pi release qualification |
+| **[Hardware Validation](docs/hardware-validation.md)** | Raspberry Pi hardware acceptance checks |
 | **[Project Status](docs/project-status.md)** | Dated recovery snapshot, capability matrix, and development roadmap |
 | **[Contributing](CONTRIBUTING.md)** | How to contribute code, plugins, and docs |
 | **[Security](SECURITY.md)** | Security model, best practices, vulnerability reporting |
@@ -155,8 +155,9 @@ recovery-administrator package. It must provide a regular, root-owned, non-group
 `/usr/sbin/reticulumpi-admin` (or `/usr/bin/reticulumpi-admin`) beneath equally protected path
 components. If that prerequisite is absent, both compatibility launchers fail closed; a first
 install cannot safely bootstrap its privileged verifier from the artifact it has not yet
-verified. Obtain the recovery package through the release channel, not from inside the candidate
-bundle.
+verified. No packages are published: build the recovery package and a signed bundle as described
+in the [release process](docs/release-process.md), and never take the administrator from inside
+the bundle it verifies.
 
 Production dry runs and applies require an extracted, signed release bundle with its
 `SHA256SUMS` and `SHA256SUMS.minisig`; review the plan, then apply the same bundle as root:

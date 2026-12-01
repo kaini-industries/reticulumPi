@@ -2,6 +2,11 @@
 
 Last verified: **2026-09-09**
 
+> **Status, November 2026:** the offline-signed release pipeline, its GitHub workflows, and its
+> promotion gates were retired without publishing a release. This snapshot predates that
+> decision and is kept as a dated record; its release, qualification, and Gate 85 items no longer
+> describe planned work.
+
 This document is the tracked resume point for ReticulumPi development. It is not release evidence,
 does not replace the immutable records under `docs/release-verification/`, and grants no production,
 signing, reboot, Gate 85, or publication authority.

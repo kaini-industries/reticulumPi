@@ -1,5 +1,10 @@
 # Hardware Validation
 
+> **Status, November 2026:** the offline-signed release pipeline, its GitHub workflows, and its
+> promotion gates were retired without publishing a release. This document keeps the
+> hardware acceptance checks; read its references to candidates, promotion, soak gates, and
+> Gate 85 as the historical context those checks were written for.
+
 Stable promotion requires physical Raspberry Pi 5 acceptance evidence for both supported
 production tuples: current 64-bit Bookworm/Python 3.11 and Ubuntu Noble 24.04/Python 3.12. Run the
 complete install, upgrade/rollback, service-readiness, peripheral/HIL, and reboot/identity sequence
@@ -261,21 +266,9 @@ Use a table like this in the signed validation record:
 
 ## Qualification sequence
 
-After the first, `release-signing` environment gate has assembled the candidate, leave the
-separate `release` environment unapproved. Download
-`signed-release-candidate-vMAJOR.MINOR.PATCH` from that exact waiting release workflow run. Record
-the signed tag commit plus the source CI, global-signing-request, and release workflow run IDs and
-attempts. Verify the global Minisign manifest with the independently provisioned release key and
-run `tools/offline_release.py verify-candidate` with the recorded repository/tag/commit/source-run
-and candidate-run bindings. Record every digest and use only those files for the sequence below.
-Do not rebuild the wheel, install archive, recovery packages, or container images on the fixture.
-For each workflow, the earliest admissible run for the exact tag and commit is authoritative and
-must remain on attempt 1. A failed or cancelled authoritative run, or any rerun of it, withdraws
-the version. A later fresh same-tag run is rejected and cannot replace or sabotage the
-authoritative earliest run; none of its outputs is qualification evidence. Immediately before
-Gate 85 approval, re-query the live authoritative source and candidate-finalization run identities
-and attempts. If either authoritative identity or attempt changed during HIL or the soak, stop and
-use a successor version rather than approving cached workflow outputs.
+Build the wheel, recovery packages, and signed install bundle once as described in the
+[release process](release-process.md). Record the commit and every digest, and use only those
+files for the sequence below. Do not rebuild them on the fixture.
 
 1. Fresh default (`/srv/reticulumpi`) and explicit `/opt/reticulumpi` compatibility installs;
    idempotent re-run and exact ownership. Prove the running module resolves inside the immutable
