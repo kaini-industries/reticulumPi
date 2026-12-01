@@ -529,6 +529,95 @@ class TestCmdPageauth:
         result = info_plugin._cmd_pageauth("add aabbccdd", sender="someone")
         assert "admin" in result.lower()
 
+    ADMIN = "aa" * 16
+    TARGET = "bb" * 16
+
+    @staticmethod
+    def _nomadnet(info_plugin):
+        nn = MagicMock()
+        nn.get_allowed_identities.return_value = []
+        info_plugin.app.get_plugin.return_value = nn
+        return nn
+
+    @pytest.mark.parametrize("configured", [ADMIN, f"<{ADMIN}>", ADMIN.upper()])
+    def test_pageauth_add_accepts_a_configured_admin_in_any_notation(self, info_plugin, configured):
+        nn = self._nomadnet(info_plugin)
+        nn.add_allowed_identity.return_value = True
+        info_plugin.config["admin_identities"] = [configured]
+
+        # The sender always arrives in RNS.prettyhexrep() notation.
+        result = info_plugin._cmd_pageauth(f"add {self.TARGET}", sender=f"<{self.ADMIN}>")
+
+        assert result == f"Identity added: {self.TARGET}"
+        nn.add_allowed_identity.assert_called_once_with(self.TARGET)
+
+    @pytest.mark.parametrize("subcommand", ["add", "remove"])
+    def test_pageauth_refuses_a_sender_who_is_not_an_admin(self, info_plugin, subcommand):
+        nn = self._nomadnet(info_plugin)
+        info_plugin.config["admin_identities"] = [self.ADMIN]
+
+        result = info_plugin._cmd_pageauth(f"{subcommand} {self.TARGET}", sender=f"<{'cc' * 16}>")
+
+        assert result == "Admin access required for add/remove."
+        nn.add_allowed_identity.assert_not_called()
+        nn.remove_allowed_identity.assert_not_called()
+
+    def test_pageauth_blank_admin_entries_never_match_an_unknown_sender(self, info_plugin):
+        nn = self._nomadnet(info_plugin)
+
+        info_plugin.config["admin_identities"] = ["", "<>", "  "]
+        assert "No admin_identities configured" in info_plugin._cmd_pageauth(
+            f"add {self.TARGET}", sender=""
+        )
+
+        info_plugin.config["admin_identities"] = ["", self.ADMIN]
+        assert info_plugin._cmd_pageauth(f"add {self.TARGET}", sender="") == (
+            "Admin access required for add/remove."
+        )
+        nn.add_allowed_identity.assert_not_called()
+
+    def test_pageauth_admin_add_and_remove_report_each_outcome(self, info_plugin):
+        nn = self._nomadnet(info_plugin)
+        info_plugin.config["admin_identities"] = [self.ADMIN]
+        admin = f"<{self.ADMIN}>"
+
+        nn.add_allowed_identity.return_value = False
+        assert info_plugin._cmd_pageauth(f"add {self.TARGET}", sender=admin) == (
+            f"Already authorized: {self.TARGET}"
+        )
+        nn.add_allowed_identity.side_effect = ValueError("not a 32-character hex hash")
+        assert info_plugin._cmd_pageauth("add nonsense", sender=admin) == (
+            "not a 32-character hex hash"
+        )
+        assert info_plugin._cmd_pageauth("add", sender=admin).startswith("Usage: !pageauth add")
+
+        nn.remove_allowed_identity.return_value = True
+        assert info_plugin._cmd_pageauth(f"remove {self.TARGET}", sender=admin) == (
+            f"Identity removed: {self.TARGET}"
+        )
+        nn.remove_allowed_identity.return_value = False
+        assert info_plugin._cmd_pageauth(f"remove {self.TARGET}", sender=admin) == (
+            f"Not found: {self.TARGET}"
+        )
+        assert info_plugin._cmd_pageauth("remove", sender=admin).startswith(
+            "Usage: !pageauth remove"
+        )
+
+    def test_pageauth_add_from_a_real_message_by_a_plain_hex_admin(self, info_plugin):
+        """An admin configured as a plain hex address is recognised from a received message."""
+        nn = self._nomadnet(info_plugin)
+        nn.add_allowed_identity.return_value = True
+        info_plugin.config["admin_identities"] = [self.ADMIN]
+        message = MagicMock()
+        message.source_hash = bytes.fromhex(self.ADMIN)
+        message.content_as_string.return_value = f"!pageauth add {self.TARGET}"
+
+        with patch("reticulumpi.builtin_plugins.info_bot.LXMF.LXMessage") as reply_cls:
+            info_plugin._handle_message(message)
+
+        nn.add_allowed_identity.assert_called_once_with(self.TARGET)
+        assert reply_cls.call_args[0][2] == f"Identity added: {self.TARGET}"
+
 
 class TestCmdCrypto:
     def test_crypto_no_args(self, info_plugin):
