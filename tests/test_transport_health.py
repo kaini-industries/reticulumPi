@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import sqlite3
+import time
+from contextlib import closing
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -423,6 +426,126 @@ class TestPersistence:
         assert via_hash in plugin2._transport_nodes
         assert plugin2._transport_nodes[via_hash]["paths_via"] == 1
         plugin2.stop()
+
+
+# ---------------------------------------------------------------------------
+# History compaction
+# ---------------------------------------------------------------------------
+
+
+class TestHistoryCompaction:
+    RECENT = ("ee" * 16, 2)
+
+    def _fill_with_expired_history(self, db_path, rows):
+        expired = time.time() - 30 * 24 * 3600
+        with closing(sqlite3.connect(db_path)) as conn, conn:
+            conn.executemany(
+                "INSERT INTO transport_node_history VALUES (?, ?, 1, 'healthy')",
+                ((f"{index:032x}", expired + index) for index in range(rows)),
+            )
+            conn.execute(
+                "INSERT INTO transport_node_history VALUES (?, ?, ?, 'healthy')",
+                (self.RECENT[0], time.time(), self.RECENT[1]),
+            )
+
+    @staticmethod
+    def _pages(db_path):
+        with closing(sqlite3.connect(db_path)) as conn:
+            return (
+                conn.execute("PRAGMA page_count").fetchone()[0],
+                conn.execute("PRAGMA freelist_count").fetchone()[0],
+            )
+
+    @staticmethod
+    def _history(db_path):
+        with closing(sqlite3.connect(db_path)) as conn:
+            return conn.execute("SELECT hash, paths_via FROM transport_node_history").fetchall()
+
+    @patch("RNS.Transport")
+    def test_prune_returns_a_mostly_unused_file_to_the_filesystem(
+        self, mock_transport, mock_app, base_config, monkeypatch
+    ):
+        from reticulumpi.builtin_plugins import transport_health
+
+        plugin = _make_plugin(mock_app, base_config)
+        plugin.start()
+        try:
+            self._fill_with_expired_history(plugin._db_path, 4000)
+            pages_before, _free = self._pages(plugin._db_path)
+            monkeypatch.setattr(transport_health, "_COMPACT_MIN_FREE_BYTES", 64 * 1024)
+
+            plugin._prune_history()
+
+            # Deleting the expired rows alone would leave the file at its peak size.
+            pages_after, free_after = self._pages(plugin._db_path)
+            assert free_after == 0
+            assert pages_after * 4 < pages_before
+            assert self._history(plugin._db_path) == [self.RECENT]
+        finally:
+            plugin.stop()
+
+    @patch("RNS.Transport")
+    def test_prune_leaves_a_small_amount_of_unused_space_alone(
+        self, mock_transport, mock_app, base_config
+    ):
+        plugin = _make_plugin(mock_app, base_config)
+        plugin.start()
+        try:
+            self._fill_with_expired_history(plugin._db_path, 4000)
+            pages_before, _free = self._pages(plugin._db_path)
+
+            plugin._prune_history()
+
+            # Rewriting the whole file is not worth a few hundred kilobytes of unused pages.
+            pages_after, free_after = self._pages(plugin._db_path)
+            assert pages_after == pages_before
+            assert free_after > 0
+            assert self._history(plugin._db_path) == [self.RECENT]
+        finally:
+            plugin.stop()
+
+    @patch("RNS.Transport")
+    def test_failed_compaction_is_reported_and_leaves_the_data_alone(
+        self, mock_transport, mock_app, base_config, monkeypatch, caplog
+    ):
+        from reticulumpi.builtin_plugins import transport_health
+
+        class _Busy:
+            """Connection whose VACUUM fails the way a locked database does."""
+
+            def __init__(self, connection):
+                self._connection = connection
+
+            def execute(self, statement, *parameters):
+                if statement == "VACUUM":
+                    raise sqlite3.OperationalError("database is locked")
+                return self._connection.execute(statement, *parameters)
+
+            def close(self):
+                self._connection.close()
+
+        plugin = _make_plugin(mock_app, base_config)
+        plugin.start()
+        try:
+            self._fill_with_expired_history(plugin._db_path, 4000)
+            plugin._prune_history()  # below the default threshold, so not compacted yet
+            pages_before = self._pages(plugin._db_path)
+            real_connect = sqlite3.connect
+
+            with monkeypatch.context() as patched, caplog.at_level("WARNING"):
+                patched.setattr(transport_health, "_COMPACT_MIN_FREE_BYTES", 64 * 1024)
+                patched.setattr(
+                    transport_health.sqlite3,
+                    "connect",
+                    lambda *args, **kwargs: _Busy(real_connect(*args, **kwargs)),
+                )
+                plugin._compact_if_mostly_unused()
+
+            assert "Could not compact transport health database" in caplog.text
+            assert self._pages(plugin._db_path) == pages_before
+            assert self._history(plugin._db_path) == [self.RECENT]
+        finally:
+            plugin.stop()
 
 
 # ---------------------------------------------------------------------------

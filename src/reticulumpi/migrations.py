@@ -2,7 +2,8 @@
 
 Migration declarations are immutable and checksummed. A target is always dry-run
 on a clone before the live database is changed, and a verified SQLite backup is
-retained for rollback.
+retained for rollback. A database that is already at the declared version is not
+about to change, so it is verified in place instead of being cloned.
 """
 
 from __future__ import annotations
@@ -395,6 +396,23 @@ def _dry_run(target: MigrationTarget, source_exists: bool) -> tuple[int, tuple[i
         return current, applied
 
 
+def _verify_current_database(target: MigrationTarget) -> int | None:
+    """Return the schema version when *target* needs no migration, else ``None``.
+
+    A dry run rehearses a change on a clone. With nothing pending there is no change to
+    rehearse, and cloning copies every page of the database, unused ones included, on every
+    service start. The up-to-date database gets the same history validation and full integrity
+    check directly, so a damaged database still fails here.
+    """
+
+    with contextlib.closing(_connect(target.path)) as connection:
+        current = _validate_history(connection, target)
+        if current != len(target.migrations):
+            return None
+        _integrity(connection)
+        return current
+
+
 def _fsync_path(path: Path) -> None:
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     try:
@@ -480,6 +498,16 @@ def migrate_target(
     with _target_lock(target):
         _validate_target_path(target.path)
         source_exists = target.path.exists()
+        if source_exists:
+            verified = _verify_current_database(target)
+            if verified is not None:
+                return MigrationResult(
+                    target=target.name,
+                    from_version=verified,
+                    to_version=verified,
+                    applied=(),
+                    dry_run=dry_run,
+                )
         _ensure_space(target.path)
         current, applied = _dry_run(target, source_exists)
         if dry_run or not applied:
