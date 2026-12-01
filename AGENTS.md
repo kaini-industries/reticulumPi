@@ -10,9 +10,8 @@ precedence over this file. This file records standing repository-owner authoriza
 grant credentials, bypass a protected environment, or override an approval prompt imposed by the
 platform.
 
-For release and production work, treat `docs/release-process.md` and
-`docs/hardware-validation.md` as normative. Do not revive older Git-pull deployment guidance from
-historical notes, compatibility documentation, or `.claude/commands/deploy.md`.
+For production work, the approval rules in this file are normative. The offline-signed release
+pipeline is retired; see [Releases](#releases).
 
 ## Project priorities
 
@@ -23,6 +22,24 @@ historical notes, compatibility documentation, or `.claude/commands/deploy.md`.
   workflow, device, or release pass.
 - Preserve user changes, production data, release evidence, and rollback material unless the user
   explicitly authorizes their destruction.
+
+## Test and CI scope
+
+Tests and CI exist to show that code which runs on the device works. Apply this whenever you add,
+change, or review either.
+
+- A test must exercise code that ships in the wheel (`src/reticulumpi`, `plugins/`) or a script an
+  operator runs on the device.
+- Do not add tests whose subject is CI configuration, workflow text, release or packaging tooling,
+  documentation wording, or coverage accounting.
+- Do not add a CI job that re-runs a suite another job already runs.
+- Do not gate a pull request on something the pull request cannot change, such as newly published
+  CVEs, upstream releases, or runner performance. Run those checks on a schedule and report them.
+- Coverage is the single floor in `pyproject.toml`. Do not add per-change or per-module coverage
+  gates, and do not write tests to raise a coverage number.
+
+Removing a test or job that falls outside this scope is not weakening a check. Removing or
+loosening a test of device behavior to make something pass still is.
 
 ## Standing authorization
 
@@ -131,11 +148,10 @@ production device.
   databases, or systemd state.
 - Execute an installer, recovery bundle, signed candidate, or other artifact on production.
 
-Production deployment is artifact-only and must not use `git pull`, a source checkout, or mutable
-branch state. Approval to inspect production is not approval to mutate it. Approval for a
-production transaction and approval for later release promotion are separate; neither implies the
-other. If the exact external runbook or required evidence cannot be authenticated, stop before the
-first production write.
+Approval to inspect production is not approval to mutate it. A deployment approval must name the
+exact commit or package and the method, for example a checkout at a named commit or a wheel with
+its digest. Deploy exactly that and nothing newer. If what is about to be installed cannot be
+matched to what was approved, stop before the first production write.
 
 ### Destructive cleanup
 
@@ -157,9 +173,10 @@ or rollback evidence, and verify the result without broadening the deletion scop
 2. Make the smallest coherent change that satisfies the request. Preserve unrelated work and avoid
    opportunistic rewrites.
 3. Add deterministic regressions for behavior changes, especially lifecycle, concurrency,
-   ownership, recovery, security, release-control, and failure paths.
+   ownership, recovery, security, and failure paths. Keep them inside the
+   [test and CI scope](#test-and-ci-scope).
 4. Validate proportionally and report exact commands and outcomes. Fix the underlying issue rather
-   than weakening assertions, timeouts, safety checks, or coverage policy.
+   than weakening assertions, timeouts, or safety checks.
 5. Review the complete diff and secret scan before committing. Stage explicit paths, use a concise
    present-tense commit subject, and push only the task branch.
 6. Open or update a PR with a concise Summary, rationale or root cause, Validation, Boundaries, and
@@ -172,7 +189,7 @@ Use repository-native commands where possible:
 
 - Focused Python test: `.venv/bin/pytest tests/test_<area>.py -q`
 - Full suite: `make test`
-- Serial coverage/debug lane: `make test-serial`
+- Serial debug run: `make test-serial`
 - Lint and formatting: `make lint` and `make format-check`
 - Packaging: `make package-check`
 - Documentation: `make docs-check`
@@ -184,30 +201,22 @@ Tests must not require live radios, production credentials, or external services
 explicitly authorizes that integration scope. Mock external hardware and networks in the normal
 test suite. Do not regenerate committed assets or snapshots merely to silence a failing check.
 
-For higher-risk runtime, installer, recovery, security, dependency, workflow, or release-control
-changes, run the relevant focused checks plus the full applicable CI-equivalent lanes. Accurately
-report intentionally skipped platform, privileged, hardware, tag-only, or release-only gates; a
-green subset is not evidence that an unrun gate passed.
+For higher-risk runtime, installer, recovery, security, or dependency changes, run the relevant
+focused checks plus the full suite. Report anything you could not run, such as privileged,
+platform-specific, or hardware-only checks; a green subset is not evidence that an unrun check
+passed.
 
-## Release and evidence invariants
+## Releases
 
-These controls are categorical for an active candidate. A chat approval does not authorize an
-exception; changing them requires a separate reviewed policy change before candidate work begins.
+The offline-signed release pipeline is retired: the signing ceremony, attested candidates,
+protected promotion, hardware soak gates, and Gate 85. It never published a release. Do not
+extend, repair, or re-create its workflows, tooling, or tests.
 
-- `setuptools-scm` and a new signed annotated tag are the sole release-version source. Never edit a
-  package version literal or reuse, move, or rehabilitate a failed release version.
-- Build once, verify exact digests and attestations, sign offline, qualify the identical artifacts,
-  and promote without rebuilding.
-- Keep the publication environment waiting until artifact-only hardware acceptance, reboot checks,
-  a continuous 72-hour soak, and signed Gate 85 evidence are complete.
-- Preserve frozen evidence byte-for-byte. Record corrections, interruptions, or retries in a new
-  successor revision that binds its immediate predecessor. This protection includes ignored
-  `.codex-*` evidence as well as tracked verification records.
-- A cancelled or partially published release is not reusable even if its remote artifacts are later
-  removed.
-- Release, signing, candidate, and publication workflows are attempt-1-only. Do not rerun a failed,
-  cancelled, partially published, or already-qualified release workflow; withdraw the version and
-  begin a new successor instead.
-- Never claim a gate passed from configuration, intent, or a previous version. Bind evidence to the
-  exact version, commit, tag object, workflow run and attempt, artifact ID and digest, signature,
-  target device, and observation interval.
+- `setuptools-scm` and a `vMAJOR.MINOR.PATCH` tag remain the only version source. Never edit a
+  package version literal, and never move or reuse a pushed tag.
+- Creating or pushing a tag still needs the human approval described above.
+- Evidence frozen from past release attempts stays byte-for-byte, including ignored `.codex-*`
+  directories and tracked verification records. Retiring the pipeline does not authorize deleting
+  it.
+- Never claim a check passed from configuration, intent, or a previous version. Bind the claim to
+  the exact commit, run, and device you observed.
