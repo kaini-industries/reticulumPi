@@ -48,6 +48,29 @@ def test_service_cpu_quota_allows_more_than_one_core():
     assert quotas == ["360"]
 
 
+def test_service_keeps_the_runtime_directory_that_holds_the_control_socket():
+    service = (ROOT / "systemd/reticulumpi.service").read_text(encoding="utf-8").splitlines()
+    socket_unit = (ROOT / "systemd/reticulumpi-control.socket").read_text(encoding="utf-8")
+
+    # The control socket lives inside the service's RuntimeDirectory. systemd deletes that
+    # directory whenever the service stops unless it is preserved, which removes the socket
+    # and leaves the privileged helpers unreachable after any restart.
+    assert "ListenStream=/run/reticulumpi/control.sock" in socket_unit.splitlines()
+    assert "RuntimeDirectory=reticulumpi" in service
+    assert "RuntimeDirectoryPreserve=yes" in service
+
+
+def test_service_is_ordered_after_rnsd_and_gpsd():
+    unit = (ROOT / "systemd/reticulumpi.service").read_text(encoding="utf-8")
+    ordered_after = {
+        name for line in re.findall(r"^After=(.*)$", unit, re.MULTILINE) for name in line.split()
+    }
+
+    # With the default shared instance the application needs rnsd's socket at start, and the
+    # GPS plugin needs gpsd. Nothing else orders the units since the installer was removed.
+    assert {"rnsd.service", "gpsd.service"} <= ordered_after
+
+
 def test_production_example_uses_explicit_canonical_paths():
     example = ROOT / "config" / "reticulumpi" / "config.example.yaml"
     text = example.read_text(encoding="utf-8")

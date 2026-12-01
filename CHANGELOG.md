@@ -87,6 +87,17 @@ changes rather than a promoted artifact.
   with angle brackets ever matched. `admin_identities` is now documented.
 - Look up a transport node's name with one keyed query instead of copying and sorting the whole
   known-node cache each time Transport Health sees a new transport node.
+- Keep the control socket across service restarts. `reticulumpi-control.socket` binds inside
+  the service's runtime directory, which systemd deleted every time `reticulumpi.service`
+  stopped; after any restart the captive portal, chrony, restart, and offline controls could not
+  reach the broker until the socket unit was restarted. The service now sets
+  `RuntimeDirectoryPreserve=yes`.
+- Order `reticulumpi.service` after `rnsd.service` and `gpsd.service` again. The ordering lived
+  in drop-ins written by the removed installer, so at boot nothing made the service wait for
+  `rnsd` to bind its shared-instance socket.
+- Drop `RPi.GPIO` from the `sensors` extra and the all-features lock. Nothing imports it, and it
+  publishes no wheel for either supported ARM64 platform, so the lock could not be installed with
+  `--only-binary :all:` on a Pi. No other pin changes.
 
 ### Pending promotion evidence
 
