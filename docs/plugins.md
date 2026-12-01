@@ -54,6 +54,7 @@ Responds to LXMF command messages with information fetched from the internet. Se
 |--------|---------|-------------|
 | `display_name` | \<node_name\> Info | Name shown to message senders |
 | `storage_path` | /var/lib/reticulumpi/.local/share/reticulumpi/info_bot_lxmf | LXMF message and identity storage |
+| `admin_identities` | [] | LXMF addresses (32 hex characters) allowed to run `!pageauth add` and `!pageauth remove`. With none configured, both are refused. |
 
 Available commands:
 
