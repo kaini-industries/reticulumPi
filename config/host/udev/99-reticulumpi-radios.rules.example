@@ -1,0 +1,27 @@
+# ReticulumPi: stable device names for USB serial radios.
+#
+# Example only. Install as /etc/udev/rules.d/99-reticulumpi-radios.rules after
+# replacing every REPLACE_WITH_... value, then reload:
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+#
+# Without rules like these, /dev/ttyACM* and /dev/ttyUSB* numbers can swap
+# between devices on reboot. Read a device's values with:
+#   udevadm info --attribute-walk --name=/dev/ttyACM0 | grep -E 'idVendor|idProduct|serial'
+#
+# 239a:8029 is a RAK4631 board. Two boards of the same model differ only by
+# serial number, so every rule needs its own serial.
+
+# RNode (Reticulum) -> /dev/rnode
+SUBSYSTEM=="tty", ATTRS{idVendor}=="239a", ATTRS{idProduct}=="8029", ATTRS{serial}=="REPLACE_WITH_RNODE_SERIAL", SYMLINK+="rnode", MODE="0660", GROUP="dialout", ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# Meshtastic radio -> /dev/meshtastic
+# The second rule lets the plugdev group reach the USB device itself.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="239a", ATTRS{idProduct}=="8029", ATTRS{serial}=="REPLACE_WITH_MESHTASTIC_SERIAL", SYMLINK+="meshtastic", MODE="0660", GROUP="dialout", ENV{ID_MM_DEVICE_IGNORE}="1"
+SUBSYSTEM=="usb", ATTR{idVendor}=="239a", ATTR{idProduct}=="8029", ATTR{serial}=="REPLACE_WITH_MESHTASTIC_SERIAL", MODE="0660", GROUP="plugdev"
+
+# MeshCore companion radio -> /dev/meshcore
+SUBSYSTEM=="tty", ATTRS{idVendor}=="239a", ATTRS{idProduct}=="8029", ATTRS{serial}=="REPLACE_WITH_MESHCORE_SERIAL", SYMLINK+="meshcore", MODE="0660", GROUP="dialout", ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# GPS receiver -> /dev/gps
+# Vendor and product IDs depend on the receiver's USB-serial chip.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="REPLACE_WITH_GPS_VENDOR_ID", ATTRS{idProduct}=="REPLACE_WITH_GPS_PRODUCT_ID", ATTRS{serial}=="REPLACE_WITH_GPS_SERIAL", SYMLINK+="gps", MODE="0660", GROUP="dialout", ENV{ID_MM_DEVICE_IGNORE}="1"

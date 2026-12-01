@@ -1,0 +1,24 @@
+# Wi-Fi access point for the ReticulumPi hotspot.
+#
+# Example only. Install as /etc/hostapd/hostapd.conf with mode 0600 after
+# replacing both REPLACE_WITH_... values, and set
+# DAEMON_CONF="/etc/hostapd/hostapd.conf" in /etc/default/hostapd.
+# The passphrase must be 8 to 63 characters. Set country_code for your region.
+interface=wlan0
+driver=nl80211
+
+ssid=REPLACE_WITH_NETWORK_NAME
+hw_mode=g
+channel=1
+country_code=US
+ieee80211n=1
+wmm_enabled=1
+
+auth_algs=1
+wpa=2
+wpa_passphrase=REPLACE_WITH_PASSPHRASE
+wpa_key_mgmt=WPA-PSK
+rsn_pairwise=CCMP
+
+max_num_sta=8
+ieee80211d=0

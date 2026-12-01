@@ -1,0 +1,21 @@
+# ReticulumPi: stable names and power settings for RTL-SDR dongles.
+#
+# Example only. Install as /etc/udev/rules.d/99-rtlsdr.rules after replacing
+# every REPLACE_WITH_... value, then reload:
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+#
+# Read a dongle's serial with `rtl_test` or:
+#   udevadm info --attribute-walk --name=/dev/bus/usb/BBB/DDD | grep -E 'idVendor|idProduct|serial'
+#
+# The symlinks only make it easy to tell dongles apart. Plugins still select a
+# dongle by `device_serial` or `device_index` in the ReticulumPi configuration.
+# power/control="on" stops USB autosuspend from stalling the dongle.
+# 0bda:2838 and 0bda:2832 are the two common RTL2832U product IDs.
+
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2838", ATTRS{serial}=="REPLACE_WITH_SPECTRUM_DONGLE_SERIAL", SYMLINK+="rtlsdr-spectrum", MODE="0660", GROUP="plugdev", ATTR{power/control}="on"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2832", ATTRS{serial}=="REPLACE_WITH_ADSB_DONGLE_SERIAL", SYMLINK+="rtlsdr-adsb", MODE="0660", GROUP="plugdev", ATTR{power/control}="on"
+
+# Keep the Raspberry Pi 5's internal VIA Labs USB hubs awake. Hub suspend during
+# traffic gaps stalls RTL2832U bulk endpoints.
+SUBSYSTEM=="usb", ATTR{idVendor}=="2109", ATTR{idProduct}=="2817", ATTR{power/control}="on"
+SUBSYSTEM=="usb", ATTR{idVendor}=="2109", ATTR{idProduct}=="0817", ATTR{power/control}="on"

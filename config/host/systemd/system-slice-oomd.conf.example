@@ -1,0 +1,9 @@
+# Optional. Install as /etc/systemd/system/system.slice.d/99-oomd.conf, then run
+# `sudo systemctl daemon-reload`. Requires systemd-oomd to be enabled.
+#
+# Lets systemd-oomd stop a system service that keeps memory pressure above 60%.
+# This applies to every unit in system.slice, including reticulumpi.service and
+# rnsd.service, on top of the limits in their own unit files.
+[Slice]
+ManagedOOMMemoryPressure=kill
+ManagedOOMMemoryPressureLimit=60%
