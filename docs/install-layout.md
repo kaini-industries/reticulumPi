@@ -106,8 +106,9 @@ complete `rollback --to legacy` checkpoint.
 
 Both compatibility launchers accept only a fixed `/usr/sbin/reticulumpi-admin` or
 `/usr/bin/reticulumpi-admin` whose file and path components are root-owned and not writable by
-group or other. The first install therefore requires the independently signed recovery-
-administrator package from the release channel. The launcher fails closed when it is absent;
+group or other. The first install therefore requires the recovery-administrator package built
+as described in the [release process](release-process.md). The launcher fails closed when it is
+absent;
 the candidate bundle cannot bootstrap the privileged code that verifies that same bundle.
 
 ```bash

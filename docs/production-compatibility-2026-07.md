@@ -1,5 +1,10 @@
 # Production Compatibility Runbook — July 2026
 
+> **Status, November 2026:** the offline-signed release pipeline, its GitHub workflows, and its
+> promotion gates were retired without publishing a release. This runbook is kept as a
+> dated record of the migration contract; the workflow-based acquisition steps below no longer
+> exist.
+
 This document is the redacted compatibility contract for migrating the existing production node
 to the refactored ReticulumPi release. It intentionally excludes credentials, network addresses,
 identity hashes, radio/device serials, MQTT content, and geographic data.

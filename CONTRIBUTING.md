@@ -158,12 +158,9 @@ CLI arguments:
 python tools/check_docs.py
 ```
 
-The gate validates local Markdown links, rejects legacy normative paths/security claims,
-unsupported Python versions, and hand-maintained code counts, and compares both top-level
-CLI help screens with committed snapshots under `docs/cli-help/`. It also regenerates in
-memory and compares the plugin, event, route, and core-default inventory, and requires the
-fixed 52-finding audit ledger ID set exactly once. Historical/non-normative documents are
-excluded only from the stale-reference scan; their local links are still checked.
+The gate validates local Markdown links and compares both top-level CLI help screens with
+committed snapshots under `docs/cli-help/`. It also regenerates in memory and compares the
+plugin, event, route, and core-default inventory.
 
 After intentionally changing a route registration, core default, plugin metadata, or event
 constant, regenerate and review the code-derived snapshot:
@@ -186,24 +183,18 @@ python tools/check_docs.py
 Do not refresh snapshots merely to make CI green; the help output is part of the public
 operator interface.
 
-## Release Process
+## Versions and Packages
 
-1. Complete the release-verification record and remediation matrix.
-2. Move `[Unreleased]` entries in `CHANGELOG.md` to a versioned section.
-3. Freeze the release commit; create and locally verify a signed annotated
-   `vMAJOR.MINOR.PATCH` tag. Never edit a version string in package files.
-4. Push the immutable tag so CI builds the wheel, sdist, containers, checksums, SBOM, and
-   provenance once using the committed hash-locked dependency profiles, then emits an attested
-   offline-signing input artifact.
-5. On the trusted offline workstation, verify and sign the install manifest. Dispatch the
-   tag-bound candidate workflow, verify its attested global-manifest request, and sign that
-   manifest. Never upload or expose the Minisign private key to GitHub.
-6. Assemble the exact signed candidate through the protected `release-signing` gate. Keep the
-   separate `release` gate waiting during hardware qualification and the 72-hour soak.
-7. Approve the waiting publication job only after qualification; do not rebuild, move the tag, or
-   start a replacement publication run.
+ReticulumPi does not publish release artifacts. Versions come from signed annotated
+`vMAJOR.MINOR.PATCH` tags through `setuptools-scm`; never edit a version string in package files,
+and never move or reuse a pushed tag.
 
-See [docs/release-process.md](docs/release-process.md) for the complete gate.
+1. Move `[Unreleased]` entries in `CHANGELOG.md` to a versioned section.
+2. Create and locally verify the signed tag on the commit you intend to version.
+3. Build and check the wheel with `make package-check`.
+
+See [docs/release-process.md](docs/release-process.md) for building the recovery-administrator
+package and a signed install bundle, and for maintaining the dependency locks.
 
 ## Questions?
 
