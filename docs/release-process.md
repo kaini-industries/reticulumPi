@@ -3,7 +3,13 @@
 ReticulumPi does not publish release artifacts. An offline-signed GitHub release pipeline existed
 from July to November 2026 and was retired without publishing a release. Its workflows and tooling
 remain in Git history. This document covers what is left: how versions are assigned, how to build
-and check the packages yourself, and how the dependency locks are maintained.
+and check the wheel, and how the dependency locks are maintained.
+
+The tools that built the recovery-administrator package and the signed install bundle were removed
+in November 2026 as well. The transactional administrator still requires both, so it cannot be
+used from this repository as it stands. The contracts it enforces are kept below for reference.
+The builders remain in Git history as `tools/build_admin_deb.py`, `tools/build_install_bundle.py`,
+and `tools/verify_release_tag.py`.
 
 The records under `docs/release-verification/` describe past candidates and are kept unchanged.
 
@@ -31,15 +37,7 @@ git tag -s v0.3.0 -m "ReticulumPi 0.3.0"
 git verify-tag v0.3.0
 ```
 
-CI does not run on tag pushes. To check that built artifacts carry the tag's version and that the
-tag is an annotated, signed object, run the verifier locally:
-
-```bash
-python tools/verify_release_tag.py --require-signature --verify-signature \
-  v0.3.0 dist/*.whl dist/*.tar.gz
-```
-
-Never move or reuse a pushed tag.
+CI does not run on tag pushes. Never move or reuse a pushed tag.
 
 ## Building and checking the wheel
 
@@ -65,57 +63,9 @@ The compatibility launchers are not bootstrap verifiers. They never import or ex
 from a candidate bundle, source checkout, `PATH` lookup, or mutable installed release. A first
 install requires an independently signed recovery-administrator OS package that installs a
 regular root-owned, non-group/other-writable `reticulumpi-admin` at `/usr/sbin` (or `/usr/bin`)
-and is authenticated independently of the candidate bundle. No such package is published. Build
-it as described below and transfer it to the device yourself; without it, a first installation is
-intentionally blocked rather than falling back to unverified code.
-
-### Building the recovery-administrator Debian package
-
-`tools/build_admin_deb.py` packages the already validated ReticulumPi wheel independently of an
-install candidate. The administrator import surface consists only of the Python standard library
-and reviewed first-party modules extracted from that wheel. Its separate third-party runtime must
-therefore be an exact empty site-packages directory with an exact zero-byte SHA-256 manifest. Any
-file, symlink, special entry, or even empty subdirectory is rejected; wheelhouse mode is
-unsupported. Adding first-party recovery code does not authorize adding PyYAML, RNS, LXMF, or any
-other distribution to that runtime. This removes third-party dependency resolution, ABI selection,
-and import shadowing from the root recovery package. The builder does not invoke pip, access the
-network, install the result, or hold release signing keys.
-
-Both supported profiles are built from the same validated wheel with non-colliding filenames:
-
-```bash
-mkdir -p build/admin-runtime
-: > build/admin-runtime.SHA256SUMS
-python tools/build_admin_deb.py \
-  --wheel dist/reticulumpi-0.3.0-py3-none-any.whl \
-  --wheel-sha256 "$(sha256sum dist/reticulumpi-0.3.0-py3-none-any.whl | cut -d' ' -f1)" \
-  --runtime-kind site-packages \
-  --runtime-source build/admin-runtime \
-  --runtime-manifest build/admin-runtime.SHA256SUMS \
-  --platform-profile linux-arm64-debian-bookworm-py311 \
-  --version 0.3.0 \
-  --source-date-epoch "$SOURCE_DATE_EPOCH" \
-  --output dist/reticulumpi-admin_0.3.0_linux-arm64-debian-bookworm-py311_arm64.deb
-```
-
-Repeat with profile `linux-arm64-ubuntu-noble-py312` and the matching profile in the output
-filename. The Bookworm package declares Python 3.11 (but not 3.12); the Noble package declares
-Python 3.12 (but not 3.13). Both also depend on `python3-venv` and `minisign`. The administrator
-still preflights `/usr/bin/systemctl` and `/usr/sbin/useradd` before mutation, so the target OS must
-provide systemd and the normal account-management utilities.
-
-The package installs its root-owned payload below `/usr/lib/reticulumpi-admin`, including the
-administrator, stable-help formatter, platform policy, external-artifact digest implementation,
-dependency-free migration catalog and configuration projection, migration engine, and runtime
-counters from the exact wheel. The fixed `/usr/sbin/reticulumpi-admin` wrapper runs
-`/usr/bin/python3 -I -S` with a fixed launcher; it does not consult `PYTHONPATH`, the working
-directory, `PATH`, an install candidate, or `current`. `external-artifact digest`, `db plan`, and
-`db migrate --dry-run` consequently remain available before the normal release environment and its
-third-party dependencies exist. Migration configuration is projected fail-closed from the trusted
-system file; the recovery administrator does not import the normal PyYAML loader, a full plugin
-implementation, or an external plugin path as root.
-
-Each package emits a matching `.deb.sha256` sidecar. The builder does not sign the package.
+and is authenticated independently of the candidate bundle. No such package is published and the
+tool that built one has been removed, so a first installation is blocked rather than falling back
+to unverified code.
 
 ## ARM64 install-bundle contract
 
@@ -161,29 +111,10 @@ virtual environment, private input snapshot, every discovered legacy and canonic
 temporary SQLite clones, and source-build workspace when the compatibility source path is used.
 Check the install, backup, state, and temporary filesystems separately when they are distinct mounts.
 
-### Building a signed install bundle
-
-`tools/build_install_bundle.py` assembles that archive from an already built wheel and sdist
-without rebuilding the wheel. It signs the inner manifest with a passwordless Minisign secret key
-that must be a regular file with mode `0600`:
-
-```bash
-python tools/build_install_bundle.py \
-  --sdist dist/reticulumpi-<VERSION>.tar.gz \
-  --wheel dist/reticulumpi-<VERSION>-py3-none-any.whl \
-  --version <VERSION> \
-  --signing-key /path/to/minisign.key \
-  --source-date-epoch "$(git show -s --format=%ct HEAD)" \
-  --output dist/reticulumpi-install-arm64-<VERSION>.tar.gz
-```
-
-Use `--manifest-signature` with `--public-key` instead of `--signing-key` to attach a signature
-made elsewhere. The administrator verifies an extracted bundle directory against its inner
-`SHA256SUMS` and `SHA256SUMS.minisig` using the release public key installed at
-`/usr/share/reticulumpi/release.pub` and installs the prebuilt wheel named in `bundle.json`. An
+The administrator verifies an extracted bundle directory against its inner `SHA256SUMS` and
+`SHA256SUMS.minisig` using the release public key installed at
+`/usr/share/reticulumpi/release.pub`, and installs the prebuilt wheel named in `bundle.json`. An
 unextracted archive is instead verified against the outer manifest and signature beside it.
-Nothing in this repository generates that outer manifest any more, so extract the archive and pass
-the directory. Keep the secret key off the device and out of the repository.
 
 The canonical production install archive contains that qualified prebuilt wheel, so the target
 does not need a Python build backend. The signed unpacked-source compatibility path instead runs

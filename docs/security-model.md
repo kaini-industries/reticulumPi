@@ -81,8 +81,8 @@ runs `git pull`.
 
 Bundles are signed with a Minisign key that stays off the device and out of the repository and
 CI. The device trusts only the public key installed at `/usr/share/reticulumpi/release.pub`. No
-signed bundles are published; the [release process](release-process.md) describes how to build
-one.
+signed bundles are published, and the tool that built them has been removed; see the
+[release process](release-process.md).
 
 Containers run as fixed UID/GID with `HOME=/data`, a read-only configuration mount, a
 single durable data volume, a disposable cache, and `tini`. Containers contain no compiler,

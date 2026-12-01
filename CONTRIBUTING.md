@@ -193,8 +193,7 @@ and never move or reuse a pushed tag.
 2. Create and locally verify the signed tag on the commit you intend to version.
 3. Build and check the wheel with `make package-check`.
 
-See [docs/release-process.md](docs/release-process.md) for building the recovery-administrator
-package and a signed install bundle, and for maintaining the dependency locks.
+See [docs/release-process.md](docs/release-process.md) for maintaining the dependency locks.
 
 ## Questions?
 

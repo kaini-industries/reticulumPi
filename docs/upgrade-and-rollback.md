@@ -1,16 +1,19 @@
 # Upgrade and Rollback
 
+> **Status, November 2026:** nothing in this repository currently builds the
+> recovery-administrator package or the signed install bundle this procedure requires, and none
+> is published. See the [release process](release-process.md).
+
 ReticulumPi upgrades are staged releases. They never run `git pull`, update the live virtual
 environment, or overwrite the active release in place.
 
 ## Before upgrading
 
-1. Install the recovery-administrator package built as described in the
-   [release process](release-process.md). It
+1. Install the recovery-administrator package. It
    provides a fixed, root-owned `/usr/sbin/reticulumpi-admin` (or `/usr/bin` equivalent). The
    compatibility launchers deliberately fail when this package is absent and never execute
    Python from the candidate bundle.
-2. Build the signed ARM64 install bundle as described there. It contains the exact
+2. Obtain the signed ARM64 install bundle. It contains the exact
    qualified prebuilt wheel and is the preferred production input. An unpacked signed source
    bundle is a compatibility/recovery input: it invokes `python -m pip wheel --no-deps`, so pip's
    isolated build resolver must have reviewed offline access to the exact prerequisites declared in

@@ -87,9 +87,10 @@ Use a table like this in the signed validation record:
 
 ## Qualification sequence
 
-Build the wheel, recovery packages, and signed install bundle once as described in the
-[release process](release-process.md). Record the commit and every digest, and use only those
-files for the sequence below. Do not rebuild them on the fixture.
+The sequence below was written for a wheel, recovery packages, and a signed install bundle that
+are built once and recorded by digest. The tools that built the recovery packages and the bundle
+have been removed (see the [release process](release-process.md)), so its installer steps cannot
+currently be run.
 
 1. Fresh default (`/srv/reticulumpi`) and explicit `/opt/reticulumpi` compatibility installs;
    idempotent re-run and exact ownership. Prove the running module resolves inside the immutable
