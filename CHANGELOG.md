@@ -98,6 +98,14 @@ changes rather than a promoted artifact.
 - Drop `RPi.GPIO` from the `sensors` extra and the all-features lock. Nothing imports it, and it
   publishes no wheel for either supported ARM64 platform, so the lock could not be installed with
   `--only-binary :all:` on a Pi. No other pin changes.
+- Stop copying every plugin database on every service start. The migration engine rehearsed on
+  a full clone even when no migration was pending, and a clone includes the file's unused pages.
+  On the production Pi that copied a 635 MB Transport Health file holding 0.3 MB of data, which
+  took 35 to 39 seconds of the 110-second startup budget and wrote about 750 MB to the SD card
+  per start. An up-to-date database now gets the same history validation and integrity check in
+  place.
+- Compact the Transport Health database after a prune leaves more than half of it, and at least
+  16 MB, unused. Deleted history used to keep the file at its peak size indefinitely.
 
 ### Pending promotion evidence
 

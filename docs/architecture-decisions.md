@@ -38,8 +38,10 @@ publish bounded diagnostics.
 
 Migrations are immutable, checksummed, additive declarations. The engine locks the database,
 checks integrity and disk space, creates a protected SQLite backup, dry-runs on a clone,
-applies under one explicit transaction, validates, and restores on failure. Generic SQL from
-the command line is intentionally unsupported.
+applies under one explicit transaction, validates, and restores on failure. A database
+already at the declared version is not about to change, so it is not cloned: its migration
+history and integrity are checked in place. Generic SQL from the command line is
+intentionally unsupported.
 
 ## Process supervision
 

@@ -189,6 +189,58 @@ def test_apply_creates_schema_and_metadata(tmp_path):
     assert second.dry_run is False
 
 
+def test_up_to_date_database_is_verified_in_place_without_a_clone(tmp_path, monkeypatch):
+    target = _target(tmp_path)
+    migrate_target(target, dry_run=False)
+
+    def no_clone(*_args, **_kwargs):
+        raise AssertionError("an up-to-date database must not be copied")
+
+    # A clone copies every page of the file, unused ones included, and needs twice the
+    # file's size in free space. Neither is justified when nothing is about to change.
+    monkeypatch.setattr(migrations, "_sqlite_backup", no_clone)
+    monkeypatch.setattr(migrations.shutil, "disk_usage", lambda _path: SimpleNamespace(free=0))
+
+    for dry_run in (True, False):
+        result = migrate_target(target, dry_run=dry_run)
+        assert result.applied == ()
+        assert (result.from_version, result.to_version) == (2, 2)
+        assert result.dry_run is dry_run
+        assert result.backup_path is None
+    assert not list(tmp_path.glob("**/*.bak"))
+
+
+def test_up_to_date_database_must_still_pass_the_integrity_check(tmp_path, monkeypatch):
+    target = _target(tmp_path)
+    migrate_target(target, dry_run=False)
+    checked: list[Path] = []
+
+    def damaged(connection, pragma="integrity_check"):
+        checked.append(Path(connection.execute("PRAGMA database_list").fetchone()[2]))
+        raise MigrationError(f"SQLite {pragma} failed: injected damage")
+
+    monkeypatch.setattr(migrations, "_integrity", damaged)
+    with pytest.raises(MigrationError, match="integrity_check failed"):
+        migrate_target(target, dry_run=False)
+
+    # The check ran once, against the database itself rather than a copy of it.
+    assert len(checked) == 1
+    assert checked[0].samefile(target.path)
+
+
+def test_up_to_date_database_with_changed_history_is_rejected(tmp_path):
+    target = _target(tmp_path)
+    migrate_target(target, dry_run=False)
+    with closing(sqlite3.connect(target.path)) as connection:
+        connection.execute(
+            "UPDATE reticulumpi_migrations SET checksum = 'tampered' WHERE version = 1"
+        )
+        connection.commit()
+
+    with pytest.raises(MigrationError, match="historical checksum changed"):
+        migrate_target(target, dry_run=False)
+
+
 def test_existing_database_gets_verified_backup(tmp_path):
     target = _target(tmp_path)
     with closing(sqlite3.connect(target.path)) as connection:

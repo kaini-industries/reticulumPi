@@ -22,6 +22,8 @@ _DEFAULT_HISTORY_HOURS = 168  # 7 days
 _DEFAULT_DOWN_THRESHOLD = 3
 _DEFAULT_DEGRADED_PCT = 80
 _DEFAULT_CRITICAL_PATHS = 5
+# Compact the database once at least this much of it, and more than half of it, is unused.
+_COMPACT_MIN_FREE_BYTES = 16 * 1024 * 1024
 
 
 @instrument_sqlite_class
@@ -521,3 +523,29 @@ class TransportHealthPlugin(PluginBase):
                     del self._transport_nodes[h]
         except Exception:
             self.log.debug("Error pruning history", exc_info=True)
+        self._compact_if_mostly_unused()
+
+    def _compact_if_mostly_unused(self) -> None:
+        """Give the pages of deleted history back to the filesystem.
+
+        SQLite keeps pages freed by ``DELETE`` inside the file. After a large prune the file
+        stays at its peak size while holding almost nothing, and everything that copies or
+        backs it up pays for the unused pages.
+        """
+        try:
+            with closing(sqlite3.connect(self._db_path, isolation_level=None)) as conn:
+                page_size = conn.execute("PRAGMA page_size").fetchone()[0]
+                page_count = conn.execute("PRAGMA page_count").fetchone()[0]
+                free_pages = conn.execute("PRAGMA freelist_count").fetchone()[0]
+                free_bytes = free_pages * page_size
+                if free_bytes < _COMPACT_MIN_FREE_BYTES or free_pages * 2 <= page_count:
+                    return
+                conn.execute("VACUUM")
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            self.log.info(
+                "Compacted transport health database; reclaimed %.1f MB",
+                free_bytes / (1024 * 1024),
+            )
+        except sqlite3.Error as exc:
+            # The file is merely larger than it needs to be; the next prune tries again.
+            self.log.warning("Could not compact transport health database: %s", exc)
