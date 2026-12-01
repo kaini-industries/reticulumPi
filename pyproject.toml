@@ -28,7 +28,6 @@ lora = [
 ]
 sensors = [
     "smbus2>=0.4,<1.0",
-    "RPi.GPIO>=0.7,<1.0",
 ]
 meshtastic = [
     # Host SDK compatibility adapter is qualified against this exact API.

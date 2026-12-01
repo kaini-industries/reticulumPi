@@ -68,8 +68,9 @@ The generated universal hash-checking profiles are shared by both ARM64 producti
 
 The adjacent `.in` files are the reviewable policy inputs. Every resolved package is pinned and
 every permitted distribution has a SHA-256 hash. Core and Dashboard/NomadNet runtime profiles
-require binary distributions. The reviewed all-features profile may contain explicitly hashed
-source distributions for radio/hardware tooling; it never permits an unlisted source, URL,
+require binary distributions. The all-features profile also records the hashes of source
+distributions, but every pin has a binary wheel on both supported ARM64 platforms, so install it
+with `--require-hashes --only-binary :all:` as well. It never permits an unlisted source, URL,
 mutable VCS reference, or editable install.
 
 Native executables and MeshChat are a separate trust domain. Production uses

@@ -89,6 +89,17 @@ budget is shorter than the systemd deadline. `ProtectSystem=strict`, `ProtectHom
 `PrivateTmp`, resource controls, and `ReadWritePaths` limited to `/var/lib/reticulumpi` and
 `/var/cache/reticulumpi` constrain runtime mutation.
 
+`reticulumpi.service` is ordered after `rnsd.service` and `gpsd.service`. `rnsd.service` counts
+as started only once its shared-instance socket is bound, so at boot the application waits for
+it. The ordering does not start either unit: enable `rnsd.service` on a host that uses the
+shared instance, which is the default.
+
+`reticulumpi-control.socket` binds `/run/reticulumpi/control.sock`, inside the service's runtime
+directory. The service keeps that directory when it stops (`RuntimeDirectoryPreserve=yes`), so
+the socket survives a service restart. A reboot clears it because `/run` is a tmpfs. If the
+socket file is ever missing while the socket unit is active, restart
+`reticulumpi-control.socket`.
+
 Inspect the installed units:
 
 ```bash

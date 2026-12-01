@@ -1,6 +1,11 @@
 [Unit]
 Description=ReticulumPi Network Node
-After=network.target
+# Start after the shared Reticulum daemon and gpsd when they start in the same
+# boot. rnsd.service counts as started only once its shared-instance socket is
+# bound, so the application does not start before that socket exists. After=
+# only orders; it never starts either unit, so a host that runs neither is
+# unaffected.
+After=network.target rnsd.service gpsd.service
 StartLimitIntervalSec=300
 StartLimitBurst=10
 
@@ -41,6 +46,11 @@ ReadWritePaths=/var/lib/reticulumpi /var/cache/reticulumpi
 PrivateTmp=yes
 RuntimeDirectory=reticulumpi
 RuntimeDirectoryMode=0750
+# reticulumpi-control.socket binds control.sock inside this directory. By
+# default systemd deletes the directory every time the service stops, which
+# removes that socket and leaves the privileged helpers unreachable until the
+# socket unit is restarted. /run is a tmpfs, so a reboot still clears it.
+RuntimeDirectoryPreserve=yes
 
 # Resource limits — prevent runaway plugins from starving the system
 # MemoryHigh triggers kernel reclaim pressure before the hard MemoryMax
