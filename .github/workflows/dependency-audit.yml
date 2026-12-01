@@ -1,0 +1,38 @@
+name: Dependency audit
+
+# New advisories are published on their own schedule, so this runs weekly instead of gating
+# unrelated pull requests. It still runs on a pull request that changes the lock files.
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "constraints/**"
+      - ".github/workflows/dependency-audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-audit:
+    name: Dependency vulnerability audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Audit hash-locked production profiles
+        uses: pypa/gh-action-pip-audit@fb241f581674a1bb995061d62504857a9ea4b69e # post-v1.1.0 stable disable-pip input
+        with:
+          inputs: >-
+            constraints/production-universal-core.txt
+            constraints/production-universal-dashboard-nomadnet.txt
+            constraints/production-universal-all-features.txt
+            constraints/production-universal-build.txt
+          require-hashes: true
+          disable-pip: true
+          no-deps: true

@@ -27,12 +27,13 @@ ReticulumPi targets WCAG 2.2 AA on evergreen Chromium, Firefox, WebKit/Safari, a
 - `forced-colors` preserves control boundaries, focus, and state.
 - Glow is reserved for live or urgent state; monospace is reserved for technical values.
 
-## Release verification
+## Verification
 
-Playwright and axe run in Chromium, Firefox, and WebKit at phone portrait/landscape, tablet,
-desktop, and 4K sizes. Release requires zero critical or serious axe findings plus manual
-keyboard, screen-reader smoke, zoom, touch-target, contrast, reduced-motion, and forced-color
-checks. Automated results supplement rather than replace manual verification.
+CI runs Playwright and axe in Chromium at phone portrait/landscape, tablet, desktop, and 4K
+sizes. The Firefox and WebKit projects remain in `playwright.config.mjs` for local runs. A
+dashboard change must keep zero critical or serious axe findings; manual keyboard, screen-reader
+smoke, zoom, touch-target, contrast, reduced-motion, and forced-color checks supplement the
+automated results rather than being replaced by them.
 
 The 2026-08-14 pre-tag browser gate passes 26 tests with four expected service-worker skips
 across Chromium, Firefox, and WebKit. The dashboard tests cover strict CSP and lazy GPS/Leaflet
@@ -48,12 +49,12 @@ are intentionally skipped. The gates are defined in
 `tests/browser/dashboard.spec.mjs` and `tests/browser/service-worker.spec.mjs` and run with
 `npm run test:dashboard:e2e`.
 
-The separate authoritative Chromium performance lane emulates 1 Mbps downstream and 150 ms
-RTT, attaches machine-readable evidence, and gates usable-shell time, critical requests, LCP,
-INP, CLS, long tasks, and normal-UI frame rate. The 2026-08-14 run passed with a 741 ms usable
-shell, three critical requests, 728 ms LCP, 0.04983 CLS, 8 ms longest observed interaction,
-no long task, and approximately 117.49 fps on the development host. These synthetic numbers are
-not reference-Pi evidence.
+A separate Chromium performance lane used to emulate 1 Mbps downstream and 150 ms RTT and gate
+usable-shell time, critical requests, LCP, INP, CLS, long tasks, and normal-UI frame rate. It was
+removed from CI because a shared runner does not measure the Pi. Its 2026-08-14 run passed with a
+741 ms usable shell, three critical requests, 728 ms LCP, 0.04983 CLS, 8 ms longest observed
+interaction, no long task, and approximately 117.49 fps on the development host. These synthetic
+numbers are not reference-Pi evidence.
 
 ## Independent pre-tag source audit
 
