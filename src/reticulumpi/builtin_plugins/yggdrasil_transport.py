@@ -17,7 +17,6 @@ The plugin:
 
 Requires: Yggdrasil installed and running as a systemd service.
 Install with: ``sudo apt-get install yggdrasil && sudo systemctl enable --now yggdrasil``
-Or use: ``sudo bash scripts/bootstrap.sh --with-yggdrasil``
 """
 
 from __future__ import annotations

@@ -92,7 +92,7 @@ reticulumpi:
 
     # MeshChat web UI — web-based chat over Reticulum/LXMF.
     # Requires: a separately reviewed MeshChat checkout and virtual environment.
-    # The transactional installer does not install or update MeshChat.
+    # ReticulumPi does not install or update MeshChat.
     # When enabled, set use_shared_instance: true above.
     #meshchat_server:
     #  enabled: false
@@ -111,7 +111,7 @@ reticulumpi:
     #  path_lookup_timeout: 15
 
     # Web Dashboard — secure web UI for node monitoring.
-    # Requires: pip install aiohttp (or --with-dashboard during bootstrap).
+    # Requires: pip install aiohttp (the dashboard extra).
     # Password priority: hash environment override > config hash > first-start generation.
     #   Preferred: password_hash below (generate with: reticulumpi --hash-password).
     #   Automation may supply RETICULUMPI_DASHBOARD_PASSWORD_HASH through a protected

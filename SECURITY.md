@@ -69,8 +69,7 @@ requests. A reverse proxy must authenticate normally; never forward the local to
 
 - Node identities are persistent Ed25519 key pairs stored as files
 - Each LXMF plugin maintains its own identity (no shared keys between services)
-- Identity files are durably written as mode `0600`; `reticulumpi-admin` verifies the
-  production ownership boundary
+- Identity files are durably written as mode `0600`
 - Use `reticulumpi --backup-identity` / `--restore-identity` for safe key management
 
 ## Best Practices
@@ -106,13 +105,7 @@ requests. A reverse proxy must authenticate normally; never forward the local to
    reticulumpi --backup-identity /safe/location/identity.bak
    ```
 
-5. **Apply a trusted, reviewed release bundle**:
-   ```bash
-   bash scripts/update.sh --bundle /path/to/release --dry-run
-   sudo bash scripts/update.sh --bundle /path/to/release --apply
-   ```
-
-6. **Review systemd sandboxing** -- the service file uses `ProtectSystem`, `ProtectHome`, `ReadWritePaths`, and other hardening directives
+5. **Review systemd sandboxing** -- the service file uses `ProtectSystem`, `ProtectHome`, `ReadWritePaths`, and other hardening directives
 
 ### For Plugin Developers
 
@@ -140,6 +133,4 @@ ReticulumPi's security depends on these upstream projects:
 - [aiohttp](https://docs.aiohttp.org/) -- web server (dashboard only)
 - [psutil](https://github.com/giampaolo/psutil) -- system metrics
 
-Production updates use tested release constraints and never follow a mutable branch. See
-[the security model](docs/security-model.md) and
-[upgrade/rollback guide](docs/upgrade-and-rollback.md).
+See [the security model](docs/security-model.md).

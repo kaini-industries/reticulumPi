@@ -62,7 +62,7 @@ def find_repo_asset(*parts: str) -> str | None:
     """Return the absolute path of a repo asset (scripts/, config/, ...).
 
     `__file__` resolves inside site-packages when reticulumpi is installed
-    from a wheel or copied there by update.sh, so a naive dirname walk
+    from a wheel, so a naive dirname walk
     lands in `.../lib/python3.12`, not the repo root. Try several
     candidates and return the first that exists.
     """

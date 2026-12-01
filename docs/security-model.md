@@ -49,9 +49,8 @@ no writable path under `/home`.
 
 ## Privileged operations
 
-The installer places reviewed helpers under `/usr/libexec/reticulumpi`, owned by root and not
-writable by the service. Offline, captive portal, and chrony helpers are opt-in. Obsolete
-passwordless sudo rules are removed during installation.
+The control broker runs reviewed helpers from `/usr/libexec/reticulumpi`, which must be owned by
+root and not writable by the service. Offline, captive portal, and chrony helpers are opt-in.
 
 The 0.3 interface is a root-owned, socket-activated control broker with peer credential
 checks, a 4 KiB message limit, a five-second request-read deadline, and enumerated operations.
@@ -73,16 +72,12 @@ systemctl cat reticulumpi-control.socket reticulumpi-control@.service
 
 ## Deployment and updates
 
-Release code and virtual environments are immutable and root-owned. Upgrades build a new
-release, verify dependencies, back up state, switch atomically, and roll back on activation
-failure. CI verifies installed wheels rather than relying only on editable checkouts. The
-transactional administrator applies signed bundles only; it never applies a source checkout or
-runs `git pull`.
-
-Bundles are signed with a Minisign key that stays off the device and out of the repository and
-CI. The device trusts only the public key installed at `/usr/share/reticulumpi/release.pub`. No
-signed bundles are published, and the tool that built them has been removed; see the
-[release process](release-process.md).
+ReticulumPi has no installer or updater. The transactional administrator that built immutable
+root-owned releases, verified signed bundles, and rolled back failed upgrades was removed in
+November 2026. The units still assume that code and the virtual environment are root-owned and
+not writable by the service account; establishing that is now the operator's responsibility. See
+the [installation layout](install-layout.md). CI verifies installed wheels rather than relying
+only on editable checkouts.
 
 Containers run as fixed UID/GID with `HOME=/data`, a read-only configuration mount, a
 single durable data volume, a disposable cache, and `tini`. Containers contain no compiler,

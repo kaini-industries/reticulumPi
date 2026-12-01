@@ -158,8 +158,8 @@ CLI arguments:
 python tools/check_docs.py
 ```
 
-The gate validates local Markdown links and compares both top-level CLI help screens with
-committed snapshots under `docs/cli-help/`. It also regenerates in memory and compares the
+The gate validates local Markdown links and compares the top-level CLI help screen with the
+committed snapshot under `docs/cli-help/`. It also regenerates in memory and compares the
 plugin, event, route, and core-default inventory.
 
 After intentionally changing a route registration, core default, plugin metadata, or event
@@ -171,8 +171,8 @@ git diff -- docs/generated-code-reference.md
 make docs-check
 ```
 
-For an intentional CLI change, review the new help first, then refresh and commit both
-snapshots:
+For an intentional CLI change, review the new help first, then refresh and commit the
+snapshot:
 
 ```bash
 python tools/check_docs.py --refresh-help

@@ -87,10 +87,9 @@ Use a table like this in the signed validation record:
 
 ## Qualification sequence
 
-The sequence below was written for a wheel, recovery packages, and a signed install bundle that
-are built once and recorded by digest. The tools that built the recovery packages and the bundle
-have been removed (see the [release process](release-process.md)), so its installer steps cannot
-currently be run.
+The sequence below was written for the transactional installer, which has been removed along
+with the tools that built its packages (see the [release process](release-process.md)). Its
+install, upgrade, and rollback steps can no longer be run.
 
 1. Fresh default (`/srv/reticulumpi`) and explicit `/opt/reticulumpi` compatibility installs;
    idempotent re-run and exact ownership. Prove the running module resolves inside the immutable

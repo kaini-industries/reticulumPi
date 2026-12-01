@@ -7,7 +7,7 @@ Commit, push, and deploy all pending changes. Stop at the first failure.
 5. Stage the changed files by name (not `git add -A`). Commit with the confirmed message, appending `Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>` as a trailer via HEREDOC.
 6. Run tests locally: `.venv/bin/pytest tests/ -v -n auto --timeout=60`. If any tests fail, show the failures and stop — do not push broken code.
 7. Push to remote: `git push`. If the push fails (e.g. diverged), show the error and stop — do not force-push.
-8. Deploy: `sudo bash scripts/update.sh`. If it fails, show the error and stop.
+8. Deploy: there is no deploy script. `scripts/update.sh` was removed with the transactional installer in November 2026. Tell the user that deployment is a manual step and skip to step 11.
 9. Verify services: `sudo systemctl status reticulumpi rnsd --no-pager -l`
 10. Check logs: `sudo journalctl -u reticulumpi -n 10 --no-pager`
 11. Check CI: run `gh run list --branch main -L 1 --json status,conclusion,name,databaseId` to get the latest workflow run. If it's completed, report pass/fail. If still in progress, tell the user to check with `gh run watch`.

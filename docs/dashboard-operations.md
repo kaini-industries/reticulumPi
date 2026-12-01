@@ -25,8 +25,6 @@ environment or system configuration are operator-managed and must be rotated at 
 ```bash
 systemctl status reticulumpi rnsd
 journalctl -u reticulumpi --since "15 minutes ago"
-reticulumpi-admin status --json
-reticulumpi-admin doctor
 ```
 
 Dashboard restart requests are asynchronous. A successful request returns HTTP 202 and an
@@ -113,5 +111,4 @@ When diagnosing an offline node, distinguish network loss from a stale browser s
 ## Backups
 
 Back up the node identity, dashboard secret directory, system configuration, and application
-databases. Treat backups as secrets and verify the identity hash after restore. See
-[Upgrade and Rollback](upgrade-and-rollback.md).
+databases. Treat backups as secrets and verify the identity hash after restore.

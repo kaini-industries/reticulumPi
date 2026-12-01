@@ -5,11 +5,9 @@ from July to November 2026 and was retired without publishing a release. Its wor
 remain in Git history. This document covers what is left: how versions are assigned, how to build
 and check the wheel, and how the dependency locks are maintained.
 
-The tools that built the recovery-administrator package and the signed install bundle were removed
-in November 2026 as well. The transactional administrator still requires both, so it cannot be
-used from this repository as it stands. The contracts it enforces are kept below for reference.
-The builders remain in Git history as `tools/build_admin_deb.py`, `tools/build_install_bundle.py`,
-and `tools/verify_release_tag.py`.
+The transactional installer (`reticulumpi-admin`, `scripts/bootstrap.sh`, and
+`scripts/update.sh`) and the tools that built its recovery-administrator package and signed
+install bundle were removed in November 2026 as well. They remain in Git history.
 
 The records under `docs/release-verification/` describe past candidates and are kept unchanged.
 
@@ -57,83 +55,15 @@ python3.11 -m venv /tmp/reticulumpi-release-venv
   --requirements constraints/production-universal-dashboard-nomadnet.txt
 ```
 
-## Recovery administrator prerequisite
-
-The compatibility launchers are not bootstrap verifiers. They never import or execute Python
-from a candidate bundle, source checkout, `PATH` lookup, or mutable installed release. A first
-install requires an independently signed recovery-administrator OS package that installs a
-regular root-owned, non-group/other-writable `reticulumpi-admin` at `/usr/sbin` (or `/usr/bin`)
-and is authenticated independently of the candidate bundle. No such package is published and the
-tool that built one has been removed, so a first installation is blocked rather than falling back
-to unverified code.
-
-## ARM64 install-bundle contract
-
-The production administrator accepts
-`reticulumpi-install-arm64-<VERSION>.tar.gz`. The archive sits beside an outer
-global release `SHA256SUMS` and `SHA256SUMS.minisig`; the manifest contains an entry naming
-the archive by basename (alongside the other release assets) and is verified with the
-installed root-owned release key before extraction.
-
-The gzip tar contains exactly one `reticulumpi-<VERSION>/` root and only regular files and
-directories. Links, devices, FIFOs, traversal, multiple roots, more than 20,000 files, or more
-than 2 GiB of declared file data are rejected. The root contains:
-
-```text
-reticulumpi-<VERSION>/
-  bundle.json
-  reticulumpi-<VERSION>-py3-none-any.whl
-  pyproject.toml
-  src/
-  systemd/
-  config/
-  scripts/
-  constraints/production-universal-core.txt
-  constraints/production-universal-dashboard-nomadnet.txt
-  constraints/production-universal-all-features.txt
-  SHA256SUMS
-  SHA256SUMS.minisig
-```
-
-`bundle.json` is a JSON object with `schema: 1`, `kind: "reticulumpi-install"`, the exact
-filename/project `version`, `architecture: "arm64"`, and `wheel` set to the safe basename of
-the one prebuilt wheel in the root. The administrator copies that wheel and installs it with
-`--no-deps`; it never rebuilds the source in an install archive. The inner signed hash manifest must
-exactly cover every source-root file other than the manifest and its signature. Thus the outer
-signature authenticates the archive bytes and the inner signature remains valid after safe
-extraction.
-
-An operator must also perform a filesystem-capacity gate before apply. The administrator's apply
-path rejects less than `max(256 MiB, 2 * bundle bytes + 2 * current /var/lib bytes)` free on the
-filesystem containing the install root, but that is a minimum corruption-prevention check, not a
-complete capacity planner. The dry run does not perform it. Manually include the expanded candidate
-virtual environment, private input snapshot, every discovered legacy and canonical state backup,
-temporary SQLite clones, and source-build workspace when the compatibility source path is used.
-Check the install, backup, state, and temporary filesystems separately when they are distinct mounts.
-
-The administrator verifies an extracted bundle directory against its inner `SHA256SUMS` and
-`SHA256SUMS.minisig` using the release public key installed at
-`/usr/share/reticulumpi/release.pub`, and installs the prebuilt wheel named in `bundle.json`. An
-unextracted archive is instead verified against the outer manifest and signature beside it.
-
-The canonical production install archive contains that qualified prebuilt wheel, so the target
-does not need a Python build backend. The signed unpacked-source compatibility path instead runs
-`python -m pip wheel --no-deps`; before using it, pip's isolated build resolver must have reviewed
-offline access to the exact build prerequisites declared by `pyproject.toml` and locked in
-`constraints/production-universal-build.txt`. Do not resolve them from the network during a
-maintenance window. Prefer the install archive whenever it is available.
-
 ## Hash-locked dependency profiles
 
-Release installs use generated universal hash-checking profiles shared by both qualified ARM64
-production lanes. Their canonical `production-universal` names describe that shared scope; the
-platform preflight still rejects every untested OS/Python tuple:
+The generated universal hash-checking profiles are shared by both ARM64 production lanes:
 
 - `constraints/production-universal-core.txt` contains core production dependencies.
 - `constraints/production-universal-dashboard-nomadnet.txt` contains the container's core plus
   Dashboard and NomadNet profile.
-- `constraints/production-universal-all-features.txt` is the complete standalone dependency set used
-  whenever any package feature beyond Dashboard/NomadNet is selected.
+- `constraints/production-universal-all-features.txt` is the complete standalone dependency set for
+  every optional feature.
 - `constraints/production-universal-build.txt` contains pinned build and artifact-check tooling.
 
 The adjacent `.in` files are the reviewable policy inputs. Every resolved package is pinned and
@@ -141,12 +71,6 @@ every permitted distribution has a SHA-256 hash. Core and Dashboard/NomadNet run
 require binary distributions. The reviewed all-features profile may contain explicitly hashed
 source distributions for radio/hardware tooling; it never permits an unlisted source, URL,
 mutable VCS reference, or editable install.
-
-Administrators released before the canonical rename expect the retired `bookworm-py311-*`
-filenames and cannot consume new bundles. Install the matching independently packaged recovery
-administrator before publishing or applying a canonical-only bundle. New administrators retain
-fail-closed read compatibility with previously signed legacy-name bundles, but new bundle builds
-reject the retired aliases.
 
 Native executables and MeshChat are a separate trust domain. Production uses
 `external_artifacts.mode: required` with the root-owned
@@ -157,12 +81,12 @@ tree, `rtl_test`, `dump1090`, `rtl_fm`, and `rtl_power`.
 Generate reviewed values without executing the artifact:
 
 ```bash
-reticulumpi-admin external-artifact digest --kind file /usr/bin/rtl_fm
-reticulumpi-admin external-artifact digest --kind tree /srv/reticulumpi-external/meshchat
+python -m reticulumpi.external_artifacts --kind file /usr/bin/rtl_fm
+python -m reticulumpi.external_artifacts --kind tree /srv/reticulumpi-external/meshchat
 ```
 
-This recovery command uses the same no-follow file and deterministic tree algorithm as runtime
-verification without importing PyYAML or executing the artifact. Install the manifest as
+This command uses the same no-follow file and deterministic tree algorithm as runtime
+verification and does not execute the artifact. Install the manifest as
 `root:reticulumpi` mode `0640`. MeshChat's digest includes its virtual environment, and first-party
 radio plugins preflight their complete tool list plus `rtl_test`. Mutable labels such as `latest`,
 `main`, and `nightly` are rejected.

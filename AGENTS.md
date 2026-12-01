@@ -200,7 +200,7 @@ Tests must not require live radios, production credentials, or external services
 explicitly authorizes that integration scope. Mock external hardware and networks in the normal
 test suite. Do not regenerate committed assets or snapshots merely to silence a failing check.
 
-For higher-risk runtime, installer, recovery, security, or dependency changes, run the relevant
+For higher-risk runtime, recovery, security, or dependency changes, run the relevant
 focused checks plus the full suite. Report anything you could not run, such as privileged,
 platform-specific, or hardware-only checks; a green subset is not evidence that an unrun check
 passed.

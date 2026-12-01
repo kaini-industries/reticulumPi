@@ -17,14 +17,14 @@ sudo journalctl -u reticulumpi --no-pager -n 100
 sudo journalctl -u reticulumpi -f
 
 # Network interfaces and peer count
-sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/rnstatus
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/rnstatus
 
 # Validate config without starting
-sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/reticulumpi --check \
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/reticulumpi --check \
   --config /etc/reticulumpi/config.yaml
 
 # List discovered plugins
-sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/reticulumpi --list-plugins
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/reticulumpi --list-plugins
 ```
 
 ---
@@ -81,8 +81,7 @@ If a plugin needs to write to a path not in this list, it will get `sqlite3.Oper
 
 **Fix:**
 ```bash
-sudo reticulumpi-admin doctor
-sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/python -c \
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/python -c \
   "import reticulumpi; print(reticulumpi.__version__)"
 sudo systemctl restart reticulumpi
 ```
@@ -99,7 +98,7 @@ regular `root:reticulumpi` `0640` file before restarting.
 **Fix:**
 ```bash
 # Validate and see the exact error
-sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/reticulumpi --check \
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/reticulumpi --check \
   --config /etc/reticulumpi/config.yaml
 ```
 
@@ -197,7 +196,7 @@ sudo cat /var/lib/reticulumpi/.config/reticulumpi/dashboard_password.txt
 
 ```bash
 # Generate a hash interactively (prompts twice for confirmation)
-/srv/reticulumpi/current/.venv/bin/reticulumpi --hash-password
+/opt/reticulumpi/current/.venv/bin/reticulumpi --hash-password
 
 # Add to config
 sudo nano /etc/reticulumpi/config.yaml
@@ -267,12 +266,12 @@ sudo journalctl -u reticulumpi -g "plugin_name" --no-pager -n 50
 
 ### NomadNet Won't Start
 
-1. **Check it's installed:** `sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/python -c "import nomadnet"`
+1. **Check it's installed:** `sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/python -c "import nomadnet"`
 2. **Check shared instance:** `use_shared_instance: true` MUST be set when NomadNet is enabled
 3. **Check rnsd is running:** `sudo systemctl status rnsd`
 4. **PATH issue:** The plugin falls back to the venv, but check:
    ```bash
-   sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/which nomadnet
+   sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/which nomadnet
    ```
 
 ### MeshChat Won't Start
@@ -293,7 +292,7 @@ ls /dev/ttyUSB* /dev/ttyACM*
 groups reticulumpi    # should include 'dialout'
 
 # Test with meshtastic CLI
-sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/meshtastic --info
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/meshtastic --info
 ```
 
 **MQTT mode:**
@@ -427,27 +426,6 @@ sudo -u reticulumpi sqlite3 \
 
 ## Update Issues
 
-### Update Script Fails
-
-If the launcher reports that no trusted system administrator is installed, obtain and install
-the independently signed ReticulumPi recovery-administrator package. Do not set `PYTHONPATH`, run
-`python -m reticulumpi.admin_cli` from the candidate, or copy an administrator out of the bundle;
-those paths execute code before the bundle has been authenticated.
-
-```bash
-# Inspect a trusted bundle without changing the system
-bash scripts/update.sh --bundle /path/to/release --dry-run
-
-# Check installed state and any interrupted transaction
-reticulumpi-admin status --json
-reticulumpi-admin doctor
-sudo cat /var/backups/reticulumpi/admin/transaction.json
-```
-
-The updater does not run `git pull` or resolve local checkout conflicts. Update the source
-checkout separately, review it, then pass it as a bundle. If activation failed, run
-`reticulumpi-admin rollback --dry-run` before applying rollback.
-
 ### Service Won't Restart After Update
 
 ```bash
@@ -467,10 +445,10 @@ sudo journalctl -u reticulumpi -f
 
 ```bash
 # Check if a destination is known
-sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/rnpath <destination_hash>
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/rnpath <destination_hash>
 
 # Request a path
-sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/rnpath -r <destination_hash>
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/rnpath -r <destination_hash>
 ```
 
 ### Check Transport Status
