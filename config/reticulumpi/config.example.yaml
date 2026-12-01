@@ -61,6 +61,8 @@ reticulumpi:
     #  enabled: false
     #  display_name: "MyNode Info"  # Defaults to "<node_name> Info"
     #  storage_path: /var/lib/reticulumpi/.local/share/reticulumpi/info_bot_lxmf
+    #  # LXMF addresses allowed to run "!pageauth add" and "!pageauth remove".
+    #  admin_identities: []         # e.g. ["0123456789abcdef0123456789abcdef"]
 
     system_monitor:
       enabled: true
