@@ -75,6 +75,12 @@ class TestValidateConfig:
         with pytest.raises(ValueError, match="max_restarts"):
             _make_plugin(mock_app, nomadnet_config)
 
+    @pytest.mark.parametrize("value", [0, -5, 0.5, True, "150", None])
+    def test_raises_on_invalid_message_storage_limit(self, mock_app, nomadnet_config, value):
+        nomadnet_config["message_storage_limit_mb"] = value
+        with pytest.raises(ValueError, match="message_storage_limit_mb"):
+            _make_plugin(mock_app, nomadnet_config)
+
     def test_valid_config_succeeds(self, mock_app, nomadnet_config):
         plugin = _make_plugin(mock_app, nomadnet_config)
         assert plugin.plugin_name == "nomadnet_server"
@@ -425,6 +431,99 @@ class TestWriteDefaultConfig:
         with open(config_file) as f:
             content = f.read()
         assert "node_name = TestNode" in content
+
+    def _written_config(self, mock_app, nomadnet_config, tmp_path) -> str:
+        config_dir = str(tmp_path / "nomadnet")
+        nomadnet_config["config_dir"] = config_dir
+        plugin = _make_plugin(mock_app, nomadnet_config)
+        os.makedirs(config_dir, exist_ok=True)
+        plugin._config_dir = config_dir
+        plugin._write_default_config()
+        with open(os.path.join(config_dir, "config")) as f:
+            return f.read()
+
+    def test_limits_the_message_store_by_default(self, mock_app, nomadnet_config, tmp_path):
+        """NomadNet's own 2000 MB default lets a propagation node's index
+        outgrow the service's memory limit."""
+        content = self._written_config(mock_app, nomadnet_config, tmp_path)
+
+        node_section = content.split("[node]", 1)[1]
+        assert "message_storage_limit = 150\n" in node_section
+
+    def test_writes_the_configured_message_storage_limit(self, mock_app, nomadnet_config, tmp_path):
+        nomadnet_config["message_storage_limit_mb"] = 62.5
+        content = self._written_config(mock_app, nomadnet_config, tmp_path)
+
+        assert "message_storage_limit = 62.5\n" in content.split("[node]", 1)[1]
+
+    def _existing_config(self, mock_app, nomadnet_config, tmp_path, node_lines: str):
+        config_dir = str(tmp_path / "nomadnet")
+        nomadnet_config["config_dir"] = config_dir
+        plugin = _make_plugin(mock_app, nomadnet_config)
+        os.makedirs(config_dir, exist_ok=True)
+        config_file = os.path.join(config_dir, "config")
+        original = (
+            "[client]\nmessage_storage_limit = 7\n\n[node]\nenable_node = yes\n"
+            f"{node_lines}\n[printing]\nmessage_storage_limit = 9\n"
+        )
+        with open(config_file, "w") as f:
+            f.write(original)
+        plugin._config_dir = config_dir
+        return plugin, config_file, original
+
+    def test_warns_that_an_existing_config_keeps_its_own_limit(
+        self, mock_app, nomadnet_config, tmp_path, caplog
+    ):
+        nomadnet_config["message_storage_limit_mb"] = 150
+        plugin, config_file, original = self._existing_config(
+            mock_app, nomadnet_config, tmp_path, "# message_storage_limit = 2000\n"
+        )
+
+        with caplog.at_level("WARNING", logger=plugin.log.name):
+            plugin._write_default_config()
+
+        assert "sets no message_storage_limit, so NomadNet uses 2000 MB" in caplog.text
+        assert "message_storage_limit_mb: 150 is written only when" in caplog.text
+        with open(config_file) as f:
+            assert f.read() == original
+
+    def test_warns_when_the_existing_limit_differs(
+        self, mock_app, nomadnet_config, tmp_path, caplog
+    ):
+        nomadnet_config["message_storage_limit_mb"] = 150
+        plugin, _, _ = self._existing_config(
+            mock_app, nomadnet_config, tmp_path, "  message_storage_limit = 500  # was 2000\n"
+        )
+
+        with caplog.at_level("WARNING", logger=plugin.log.name):
+            plugin._write_default_config()
+
+        assert "sets message_storage_limit = 500." in caplog.text
+
+    def test_silent_when_the_existing_limit_matches(
+        self, mock_app, nomadnet_config, tmp_path, caplog
+    ):
+        nomadnet_config["message_storage_limit_mb"] = 150
+        plugin, _, _ = self._existing_config(
+            mock_app, nomadnet_config, tmp_path, "message_storage_limit = 150.0\n"
+        )
+
+        with caplog.at_level("WARNING", logger=plugin.log.name):
+            plugin._write_default_config()
+
+        assert caplog.text == ""
+
+    def test_silent_about_an_existing_config_when_no_limit_was_requested(
+        self, mock_app, nomadnet_config, tmp_path, caplog
+    ):
+        plugin, _, _ = self._existing_config(
+            mock_app, nomadnet_config, tmp_path, "# message_storage_limit = 2000\n"
+        )
+
+        with caplog.at_level("WARNING", logger=plugin.log.name):
+            plugin._write_default_config()
+
+        assert caplog.text == ""
 
     def test_skips_when_config_exists(self, mock_app, nomadnet_config, tmp_path):
         config_dir = str(tmp_path / "nomadnet")

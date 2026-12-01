@@ -79,8 +79,28 @@ Manages a [NomadNet](https://github.com/markqvist/NomadNet) daemon as a subproce
 | `config_dir` | /var/lib/reticulumpi/.nomadnet | NomadNet config and storage directory |
 | `node_name` | \<node_name\> | NomadNet node name |
 | `enable_propagation` | false | Run as an LXMF propagation node |
+| `message_storage_limit_mb` | 150 | Message bytes a propagation node may store. See below |
 | `auto_restart` | true | Restart NomadNet if it crashes |
 | `max_restarts` | 5 | Maximum restart attempts |
+
+### Propagation Node Storage
+
+A propagation node holds other people's messages until their recipients collect them, and
+NomadNet keeps an index entry in memory for every stored message. Measured on a production node
+in December 2026, 170,000 stored messages totalling 142 MB cost the daemon about 350 MB of RAM:
+roughly 2 KB of RAM per message, for messages averaging under 1 KB. At that ratio NomadNet's own
+default limit of 2000 MB allows several GB of RAM, more than the service's 2 GB memory limit.
+ReticulumPi therefore writes `message_storage_limit = 150` into the NomadNet config it creates,
+which at the same ratio is about 180,000 messages and 400 MB. Over the limit, NomadNet removes
+the oldest and largest messages first.
+
+The limit counts message bytes, not disk space. Each small message occupies a whole filesystem
+block, so that 142 MB store used 762 MB on disk.
+
+ReticulumPi never edits a NomadNet config that already exists. To change the limit on such a
+node, set `message_storage_limit` under `[node]` in `<config_dir>/config` and restart NomadNet.
+If `message_storage_limit_mb` is set and the existing file disagrees, the plugin logs a warning
+at start.
 
 ### Dynamic Pages
 
