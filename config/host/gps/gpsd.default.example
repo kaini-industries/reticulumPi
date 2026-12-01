@@ -1,0 +1,13 @@
+# gpsd defaults for a USB GPS receiver.
+#
+# Example only. Install as /etc/default/gpsd.
+# Use a stable name for the receiver: the /dev/gps alias from
+# ../udev/99-reticulumpi-radios.rules.example or a /dev/serial/by-id/... path.
+# A /dev/ttyUSB* number can move to another device on reboot.
+DEVICES="/dev/gps"
+# -n: start reading before any client connects. -b: never write to the receiver.
+GPSD_OPTIONS="-n -b"
+# With "true", gpsd also claims any hot-plugged USB serial adapter it recognises
+# as a GPS, which can include the CP210x and FTDI bridges used by radios.
+# Set to "false" on a node where that happens.
+USBAUTO="true"

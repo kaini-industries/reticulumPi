@@ -1,0 +1,8 @@
+# Hotspot only. Install as /etc/systemd/system/dnsmasq.service.d/after-hostapd.conf,
+# then run `sudo systemctl daemon-reload`.
+#
+# dnsmasq binds to the access-point interface, so it must start after hostapd
+# has brought that interface up.
+[Unit]
+After=hostapd.service
+Wants=hostapd.service

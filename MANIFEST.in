@@ -5,6 +5,7 @@ include .gitattributes
 include package.json
 include package-lock.json
 recursive-include constraints *.in *.txt
+recursive-include config/host *.example
 recursive-include config/nomadnet/pages *.mu
 recursive-include config/reticulum config.*
 recursive-include config/reticulumpi *.yaml
