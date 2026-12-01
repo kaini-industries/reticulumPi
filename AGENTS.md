@@ -117,15 +117,14 @@ tag and commit, workflow run and attempt, artifact digest, environment, or produ
 - Create, sign, move, push, or delete a Git tag.
 - Create, publish, promote, edit, unpublish, or delete a GitHub Release, container/package version,
   release asset, attestation, or release-channel artifact.
-- Approve or bypass a protected GitHub environment or release gate, including `release-signing`,
-  `release`, and Gate 85.
+- Approve or bypass a protected GitHub environment.
 - Dispatch, rerun, cancel, or delete a workflow or workflow run, including release and signing
   workflows.
 - Change repository, organization, Actions, branch-protection, ruleset, environment, reviewer,
   package-visibility, or deployment-policy settings.
 
 An environment setting such as `prevent_self_review: false` is not agent authority. Only the
-configured human reviewer may approve a protected release gate.
+configured human reviewer may approve a protected environment.
 
 ### Secrets and credentials
 
