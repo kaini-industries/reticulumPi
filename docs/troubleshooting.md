@@ -437,6 +437,23 @@ sudo systemctl restart reticulumpi
 sudo journalctl -u reticulumpi -f
 ```
 
+### Services Restart on Their Own After an OS Update
+
+**Symptom:** `reticulumpi` and `rnsd` restart cleanly with nobody logged in, often early in the
+morning. The log shows `Received signal 15` and no error before it.
+
+**Cause:** `unattended-upgrades` installed a package update and `needrestart` restarted the
+services that had the upgraded library loaded.
+
+**Confirm:**
+```bash
+# Shows the `systemctl restart ... reticulumpi.service rnsd.service` line needrestart ran
+sudo grep -A2 "Restarting services" /var/log/unattended-upgrades/unattended-upgrades-dpkg.log | tail
+```
+
+**Fix:** Nothing is wrong. To restart the services at a time of your choosing instead, install
+the needrestart example described in [host configuration](host-configuration.md#automatic-os-updates).
+
 ---
 
 ## Network Debugging

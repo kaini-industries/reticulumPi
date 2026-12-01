@@ -27,6 +27,9 @@ changes rather than a promoted artifact.
   messages cannot reuse a packet nonce after restart or report readiness before broker acceptance.
 - Added a board/firmware compatibility matrix and hardware recovery sequence without permanently
   pinning device firmware.
+- Added an optional needrestart host configuration example that keeps `reticulumpi.service` and
+  `rnsd.service` out of the automatic restarts that follow unattended package upgrades, with the
+  trade-off described in `docs/host-configuration.md`.
 - Added host configuration examples under `config/host/` for udev device names, RTL-SDR dongles,
   the Wi-Fi hotspot, gpsd, and optional systemd-oomd policy, with `docs/host-configuration.md`
   describing where each one installs. Site-specific values are placeholders.
