@@ -47,6 +47,7 @@ from reticulumpi.process_supervisor import (
     ProcessSpec,
     RestartPolicy,
 )
+from reticulumpi.rtlsdr import DONGLE_DEDICATED
 
 _EMERGENCY_SQUAWKS = frozenset({"7500", "7600", "7700"})
 _RECONNECT_FLAG_DIR = "/run/reticulumpi"
@@ -103,6 +104,7 @@ class AdsbRadarPlugin(PluginBase):
     plugin_name = "adsb_radar"
     plugin_version = "1.0.0"
     plugin_description = "ADS-B aircraft tracker using RTL-SDR and dump1090"
+    sdr_dongle_use = DONGLE_DEDICATED
     broadcast_tier = 2
     broadcast_keys = "adsb"
 

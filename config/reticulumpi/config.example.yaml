@@ -673,10 +673,18 @@ reticulumpi:
     # --------------------------------------------------------------------
     # RTL-SDR device mapping
     #
-    # Each SDR plugin needs its own dedicated RTL-SDR dongle (USB devices
-    # are exclusive — only one process can claim each at a time).  Use
-    # device_serial for stable binding across reboots (USB enumeration
-    # order can change); device_index is a fragile fallback.
+    # Only one process can use an RTL-SDR at a time, so plugins either hold
+    # a dongle for themselves or take turns on one:
+    #   - adsb_radar and spectrum_scanner (and the deprecated lora_scanner)
+    #     each need a dongle of their own.  If one of them is given a dongle
+    #     that another SDR plugin is also assigned, it is blocked at startup
+    #     and `reticulumpi --check` reports the conflict.
+    #   - fm_receiver and the signal decoders (ais_receiver, acars_decoder,
+    #     ism_decoder, noaa_apt_decoder, radiosonde_tracker, weather_alert)
+    #     may be given the same dongle; the SDR scheduler time-shares it.
+    # Use device_serial for stable binding across reboots (USB enumeration
+    # order can change); device_index is a fragile fallback, and plugins
+    # that default to index 0 collide unless each is given its own device.
     # The key determines interpretation: device_serial is always an exact
     # serial, while device_index stays numeric even if quoted or zero-padded.
     #
@@ -771,8 +779,10 @@ reticulumpi:
     # --- FM/AM Radio Receiver -------------------------------------------------
     # Turns an RTL-SDR dongle into an FM/AM radio receiver with live audio
     # streaming to the web dashboard.  Uses rtl_fm for demodulation.
-    # Requires: rtl_fm on PATH (apt install rtl-sdr), one dedicated RTL-SDR dongle.
-    # Note: Cannot share a dongle with spectrum_scanner or adsb_radar.
+    # Requires: rtl_fm on PATH (apt install rtl-sdr) and an RTL-SDR dongle.
+    # The dongle may be shared with the signal decoders: the SDR scheduler
+    # time-shares it, so playback pauses while another plugin has its turn.
+    # It cannot be shared with spectrum_scanner or adsb_radar.
     # Tuner range: 52-2200 MHz (E4000), 24-1766 MHz (R820T2).
     # E4000 has a dead zone at 1101-1234 MHz (L-band LO gap).
     #fm_receiver:

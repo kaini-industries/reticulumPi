@@ -61,6 +61,12 @@ changes rather than a promoted artifact.
 - Reconcile all 52 historical audit rows with their merged PR/CI evidence, record an independent
   18/20 pre-tag dashboard audit, require physical acceptance on both supported Pi host tuples, and
   designate the final intended production tuple for one qualifying uninterrupted 72-hour soak.
+- Block `adsb_radar`, `spectrum_scanner`, and the deprecated `lora_scanner` at startup when
+  their RTL-SDR dongle is also assigned to another enabled SDR plugin. Each holds a dongle for
+  itself, so until now whichever plugin started first kept it and the other retried or degraded.
+  The reason is logged and shown in the dashboard, `reticulumpi --check` reports the conflict,
+  and enabling a plugin at runtime onto a dongle that is in use is refused. Plugins that go
+  through the SDR scheduler, `fm_receiver` included, may still share one dongle.
 
 ### Fixed
 

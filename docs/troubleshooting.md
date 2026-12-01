@@ -264,6 +264,32 @@ sudo journalctl -u reticulumpi -g "plugin_name" --no-pager -n 50
 - Port already in use (for web-serving plugins)
 - File permission errors (identity files, database paths)
 
+### Plugin Blocked: "needs its own RTL-SDR dongle"
+
+**Symptom:** `adsb_radar`, `spectrum_scanner`, or `lora_scanner` is listed as blocked with a
+reason such as `needs its own RTL-SDR dongle, but device_index 0 (the default) is also assigned
+to ais_receiver`.
+
+**Cause:** These three plugins each hold one RTL-SDR for themselves, and another enabled SDR
+plugin is configured for the same dongle. A plugin with neither `device_serial` nor
+`device_index` uses index 0, so two unconfigured plugins collide. The FM receiver and the signal
+decoders are not affected by each other: the SDR scheduler lets them take turns on one dongle.
+
+**Fix:** Give the blocked plugin a dongle no other plugin uses, by serial number, then validate
+before restarting:
+
+```bash
+# List attached dongles and their serial numbers (printed even while a dongle is in use)
+rtl_test -t
+
+# Under the blocked plugin in /etc/reticulumpi/config.yaml:
+#   device_serial: "00001000"
+
+# Reports "RTL-SDR dongle check: ... CONFLICT" while a conflict remains
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/reticulumpi --check \
+  --config /etc/reticulumpi/config.yaml
+```
+
 ### NomadNet Won't Start
 
 1. **Check it's installed:** `sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/python -c "import nomadnet"`

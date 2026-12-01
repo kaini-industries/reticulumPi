@@ -36,6 +36,10 @@ _INVENTORY_DEVICE_SELECTOR = "2147483647-" + ("x" * 256)
 DeviceSelector = Literal["auto", "serial", "index"]
 ConfigDeviceSelector = Literal["serial", "index"]
 
+# Values of a plugin's ``sdr_dongle_use`` declaration.
+DONGLE_DEDICATED = "dedicated"  # holds one dongle for itself; it cannot be shared
+DONGLE_SHARED = "shared"  # the SDR scheduler arbitrates the dongle
+
 
 @dataclass(frozen=True)
 class _ClaimRecord:
@@ -215,6 +219,107 @@ def configured_device(
     if serial:
         return str(serial), "serial"
     return str(config.get("device_index", default_index)), "index"
+
+
+@dataclass(frozen=True)
+class DongleAssignment:
+    """The RTL-SDR one enabled plugin is configured to use."""
+
+    plugin: str
+    dedicated: bool
+    configured: str
+    selector: ConfigDeviceSelector
+    explicit: bool = True
+
+    @property
+    def label(self) -> str:
+        key = "device_serial" if self.selector == "serial" else "device_index"
+        text = f"{key} {self.configured}"
+        return text if self.explicit else f"{text} (the default)"
+
+
+def plugin_dongle_assignment(
+    name: str,
+    plugin: Any,
+    config: Mapping[str, Any],
+) -> DongleAssignment | None:
+    """Return the RTL-SDR assignment of a plugin class or instance, if it has one.
+
+    Plugins declare how they use a dongle with ``sdr_dongle_use``; anything else
+    is not an RTL-SDR consumer.  ``sdr_default_device_index`` is the index used
+    when the configuration names no device, and an empty value means the plugin
+    stays idle until a device is configured.
+    """
+
+    use = getattr(plugin, "sdr_dongle_use", None)
+    if use not in (DONGLE_DEDICATED, DONGLE_SHARED):
+        return None
+    default_index = str(getattr(plugin, "sdr_default_device_index", "0"))
+    configured, selector = configured_device(config, default_index=default_index)
+    if not configured:
+        return None
+    explicit = bool(config.get("device_serial")) or "device_index" in config
+    return DongleAssignment(name, use == DONGLE_DEDICATED, configured, selector, explicit)
+
+
+def _assignment_identity(
+    assignment: DongleAssignment,
+    devices: list[tuple[int, str]],
+) -> str:
+    """Name the physical device behind an assignment without claiming it."""
+
+    try:
+        return _resolve_device_snapshot(
+            assignment.configured,
+            assignment.selector,
+            devices,
+        ).canonical_id
+    except (RuntimeError, ValueError):
+        # Not attached, or rtl_test is unavailable: fall back to what was typed,
+        # so two plugins given the same setting are still recognized.
+        return f"{assignment.selector}:{assignment.configured}"
+
+
+def dedicated_dongle_conflicts(assignments: list[DongleAssignment]) -> dict[str, str]:
+    """Return ``{plugin: reason}`` for every plugin in a dedicated-dongle conflict.
+
+    A conflict is two or more plugins assigned the same RTL-SDR when at least
+    one of them cannot share it.  Plugins that all go through the scheduler may
+    share a dongle and are never reported.  A serial and an index are known to
+    be the same device only while that device is attached.
+    """
+
+    if len(assignments) < 2 or not any(item.dedicated for item in assignments):
+        return {}
+
+    devices = enumerate_devices()
+    groups: dict[str, list[DongleAssignment]] = {}
+    for item in assignments:
+        groups.setdefault(_assignment_identity(item, devices), []).append(item)
+
+    conflicts: dict[str, str] = {}
+    for members in groups.values():
+        if len(members) < 2 or not any(member.dedicated for member in members):
+            continue
+        for member in members:
+            others = [other for other in members if other is not member]
+            if member.dedicated:
+                names = ", ".join(
+                    other.plugin
+                    if other.label == member.label
+                    else f"{other.plugin} ({other.label})"
+                    for other in others
+                )
+                conflicts[member.plugin] = (
+                    f"needs its own RTL-SDR dongle, but {member.label} is also assigned to {names}"
+                )
+            else:
+                owners = ", ".join(other.plugin for other in others if other.dedicated)
+                conflicts[member.plugin] = (
+                    f"{member.label} is the dedicated RTL-SDR dongle of {owners} "
+                    "and cannot be shared"
+                )
+    return conflicts
 
 
 def _resolve_device_snapshot(

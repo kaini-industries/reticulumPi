@@ -27,6 +27,7 @@ from reticulumpi.process_supervisor import (
     ProcessSpec,
     RestartPolicy,
 )
+from reticulumpi.rtlsdr import DONGLE_SHARED
 from reticulumpi.sdr_scheduler import PRIORITY_BACKGROUND
 
 _VALID_MODES = ("wbfm", "fm", "am", "usb", "lsb")
@@ -175,6 +176,7 @@ class FMReceiver(PluginBase):
     plugin_name = "fm_receiver"
     plugin_version = "0.1.0"
     plugin_description = "FM/AM radio receiver via RTL-SDR"
+    sdr_dongle_use = DONGLE_SHARED
     broadcast_tier = 2
     broadcast_keys = "fm_receiver"
 

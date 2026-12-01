@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from reticulumpi import events
 from reticulumpi.plugin_base import PluginBase
-from reticulumpi.rtlsdr import configured_device
+from reticulumpi.rtlsdr import DONGLE_SHARED, configured_device
 from reticulumpi.sdr_scheduler import (
     PRIORITY_BACKGROUND,
 )
@@ -33,6 +33,10 @@ class SignalPluginBase(PluginBase):
     signal_priority: int = PRIORITY_BACKGROUND
     signal_continuous: bool = True
     signal_label: str = ""
+
+    sdr_dongle_use = DONGLE_SHARED
+    # No device configured means the plugin never registers for a dongle.
+    sdr_default_device_index = ""
 
     broadcast_tier = 2
 
@@ -63,7 +67,7 @@ class SignalPluginBase(PluginBase):
     def start(self) -> None:
         self._dongle_serial, self._dongle_selector = configured_device(
             self.config,
-            default_index="",
+            default_index=self.sdr_default_device_index,
         )
         self._active = True
         with self._sdr_retry_lock:
