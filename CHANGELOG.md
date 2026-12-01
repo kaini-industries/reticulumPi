@@ -120,6 +120,11 @@ changes rather than a promoted artifact.
   place.
 - Compact the Transport Health database after a prune leaves more than half of it, and at least
   16 MB, unused. Deleted history used to keep the file at its peak size indefinitely.
+- Store each Spectrum Scanner waterfall row at 2 bytes per bin instead of as a list of Python
+  floats, which costs about 32 bytes per bin. For a 24,576-bin sweep (52 to 2200 MHz) one row
+  measured 786 KB before and 51 KB after, so the default 512 rows take about 25 MB instead of
+  about 390 MB. On the production Pi this buffer was growing the service by 1.5 MB a minute
+  for the first hours after every start. The data sent to the dashboard is unchanged.
 
 ### Pending promotion evidence
 

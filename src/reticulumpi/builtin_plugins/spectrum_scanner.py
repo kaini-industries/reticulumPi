@@ -37,12 +37,14 @@ back-off up to ``max_restarts`` attempts.
 
 from __future__ import annotations
 
+import functools
 import math
 import select
 import shutil
 import subprocess
 import threading
 import time
+from array import array
 from collections import deque
 from typing import Any
 
@@ -118,6 +120,44 @@ _COMMON_GAIN_STEPS_DB = (
 # gap.  We warn (not reject) so the config works unchanged across tuner
 # variants — other tuners simply won't report this range as invalid.
 _E4000_LO_GAP_MHZ = (1101.0, 1234.0)
+
+# The waterfall keeps every row packed at 2 bytes per bin.  A list of Python
+# floats costs about 32 bytes per bin, which for a 52-2200 MHz sweep (24k+
+# bins) is close to 1 MB per row and several hundred MB for the default 512
+# rows.  Powers are already rounded to 0.1 dB on ingest, so storing tenths of
+# a dB loses nothing.  A bin is stored as tenths + _TENTHS_OFFSET, and 0 marks
+# a bin rtl_power could not sample.
+_TENTHS_OFFSET = 32768
+_MAX_TENTHS = 32767
+
+
+def _pack_row(powers: list[float | None]) -> array[int]:
+    """Pack one sweep of 0.1 dB powers; ``None`` marks an unsampled bin."""
+    return array(
+        "H",
+        [
+            0
+            if power is None
+            else _TENTHS_OFFSET + max(-_MAX_TENTHS, min(_MAX_TENTHS, round(power * 10)))
+            for power in powers
+        ],
+    )
+
+
+@functools.lru_cache(maxsize=1)
+def _power_table() -> tuple[float | None, ...]:
+    """Every power a packed bin can hold, indexed by its stored value.
+
+    Built on first use (about 2 MB).  Unpacking through it hands out shared
+    float objects, so reading the whole waterfall for the dashboard allocates
+    lists only, not millions of floats.
+    """
+    return (None, *((stored - _TENTHS_OFFSET) / 10 for stored in range(1, 65536)))
+
+
+def _unpack_row(row: array[int]) -> list[float | None]:
+    """Return a packed sweep as the powers it was built from."""
+    return list(map(_power_table().__getitem__, row))
 
 
 class SpectrumScanner(PluginBase):
@@ -394,9 +434,8 @@ class SpectrumScanner(PluginBase):
         self._bins_hz: list[int] = []
         self._bins_version = 0
         self._latest_powers_db: list[float | None] = []
-        self._waterfall: deque[tuple[float, list[float | None]]] = deque(
-            maxlen=self._waterfall_rows
-        )
+        # Rows are packed (see _pack_row); read them through _unpack_row.
+        self._waterfall: deque[tuple[float, array[int]]] = deque(maxlen=self._waterfall_rows)
 
         # Snapshot cache — avoids re-rounding and re-copying on every
         # broadcast cycle when the sweep hasn't changed.
@@ -531,7 +570,7 @@ class SpectrumScanner(PluginBase):
                 "waterfall_rows": self._waterfall_rows,
                 "bins_version": self._bins_version,
                 "latest_powers_db": list(self._latest_powers_db),
-                "waterfall_tail": [list(powers) for _, powers in tail],
+                "waterfall_tail": [_unpack_row(row) for _, row in tail],
                 "waterfall_tail_times": [round(ts, 3) for ts, _ in tail],
             }
             if self._bins_version != self._snapshot_bins_version:
@@ -618,11 +657,11 @@ class SpectrumScanner(PluginBase):
         full_res_start = max(0, len(wf) - len(wf) // 4) if downsample else 0
 
         rows_out = []
-        for i, (_, powers) in enumerate(wf):
+        for i, (_, row) in enumerate(wf):
             if downsample and i < full_res_start:
-                rows_out.append(powers[::2])
+                rows_out.append(_unpack_row(row[::2]))
             else:
-                rows_out.append(powers)
+                rows_out.append(_unpack_row(row))
 
         hist: dict[str, Any] = {
             "available": True,
@@ -985,6 +1024,7 @@ class SpectrumScanner(PluginBase):
 
         now = time.time()
         now_mono = time.monotonic()
+        packed = _pack_row(powers)
 
         # Peak detection — compute noise floor from valid powers
         valid = [p for p in powers if p is not None]
@@ -1004,7 +1044,7 @@ class SpectrumScanner(PluginBase):
                 self._bins_hz = freqs
                 self._bins_version += 1
             self._latest_powers_db = powers
-            self._waterfall.append((now, powers))
+            self._waterfall.append((now, packed))
             self._sweep_count += 1
             self._last_sweep_at = now
             self._snapshot_cache = None

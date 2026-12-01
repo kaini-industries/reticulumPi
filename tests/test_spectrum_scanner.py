@@ -306,6 +306,46 @@ class TestCsvParser:
         assert p._sweep_count == 0
         assert not p._waterfall
 
+    def test_waterfall_row_takes_two_bytes_per_bin(self):
+        """A row of Python floats costs ~32 bytes per bin, which made the
+        default 512 rows of a 52-2200 MHz sweep hold several hundred MB."""
+        p = _make_plugin()
+        p._handle_csv_line(
+            "2025-01-01, 12:00:00, 88000000, 90000000, 500000, 1, -50.04, nan, 3.26, -0.5"
+        )
+        p._flush_current_sweep()
+
+        _, row = p._waterfall[-1]
+        assert (row.itemsize, len(row)) == (2, 4)
+
+    def test_stored_rows_read_back_exactly_as_ingested(self):
+        """Every 0.1 dB value, missing bins included, must come back from the
+        packed waterfall equal to the sweep the dashboard was first shown."""
+        values = [f"{tenths / 10 + 0.04:.2f}" for tenths in range(-1300, 400)]
+        values[7] = "nan"
+        values[900] = "-inf"
+        p = _make_plugin()
+        p._handle_csv_line(
+            f"2025-01-01, 12:00:00, 88000000, 90000000, 1000, 1, {', '.join(values)}"
+        )
+        p._flush_current_sweep()
+
+        latest = p._latest_powers_db
+        assert latest[7] is None and latest[900] is None
+        assert (latest[0], latest[-1]) == (-130.0, 39.9)
+        assert p.get_snapshot()["waterfall_tail"][-1] == latest
+        # Wide sweeps (over 500 bins) are sent to the dashboard at half resolution.
+        history = p.get_history()
+        assert history["downsample_factor"] == 2
+        assert history["rows"][-1] == latest[::2]
+
+    def test_out_of_range_power_is_clamped_not_wrapped(self):
+        p = _make_plugin()
+        p._handle_csv_line("2025-01-01, 12:00:00, 88000000, 89000000, 500000, 1, 99999, -99999")
+        p._flush_current_sweep()
+
+        assert p.get_history()["rows"][-1] == [3276.7, -3276.7]
+
 
 # ---------------------------------------------------------------------------
 # get_snapshot
