@@ -82,6 +82,11 @@ changes rather than a promoted artifact.
 - Raise the service CPU limit from `CPUQuota=90%` to `CPUQuota=360%`. systemd reads the value as a
   percentage of one core, so the old limit held the main process, NomadNet, MeshChat, and the SDR
   decoders together to less than one of a Pi 5's four cores.
+- Recognise an Info Bot administrator configured as a plain hex LXMF address. The `!pageauth add`
+  and `!pageauth remove` check compared the sender in `<hex>` notation, so only an address written
+  with angle brackets ever matched. `admin_identities` is now documented.
+- Look up a transport node's name with one keyed query instead of copying and sorting the whole
+  known-node cache each time Transport Health sees a new transport node.
 
 ### Pending promotion evidence
 
