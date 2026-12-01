@@ -29,10 +29,6 @@ ROOT_DOCUMENTS = (
 )
 SNAPSHOT_COMMANDS = {
     Path("docs/cli-help/reticulumpi.txt"): ("reticulumpi.cli", "--help"),
-    Path("docs/cli-help/reticulumpi-admin.txt"): (
-        "reticulumpi.admin_cli",
-        "--help",
-    ),
 }
 MARKDOWN_LINK = re.compile(r"!?\[[^]]*\]\(([^)]+)\)")
 

@@ -77,7 +77,6 @@ dev = [
 
 [project.scripts]
 reticulumpi = "reticulumpi.cli:main"
-reticulumpi-admin = "reticulumpi.admin_cli:main"
 
 [tool.setuptools.package-data]
 reticulumpi = [

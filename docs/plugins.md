@@ -9,18 +9,8 @@ Enable any combination in your `config.yaml`; see the annotated
 For writing your own plugins, see the [Plugin Development Guide](plugin-development.md).
 
 Built-in SQLite migrations for Messaging Hub, Network Map, Node Location Tracker, Sensor Framework,
-and Transport Health can be inspected before the normal runtime environment exists:
-
-```bash
-reticulumpi-admin db plan
-reticulumpi-admin db migrate --dry-run
-```
-
-The recovery administrator projects only each enabled built-in's migration-relevant configuration
-and loads immutable first-party declarations. It does not import PyYAML, RNS, LXMF, a full plugin
-implementation, or an external plugin path. Unsupported YAML features that could make this narrow
-projection ambiguous fail closed. The dry run migrates a temporary SQLite clone and leaves the live
-database and its directory unchanged.
+and Transport Health are applied when the application starts each plugin. A plugin whose migration
+fails is blocked rather than started.
 
 ## Heartbeat Announce
 
@@ -80,7 +70,7 @@ Available metrics: `cpu_percent`, `cpu_temp`, `memory_percent`, `disk_percent`
 
 Manages a [NomadNet](https://github.com/markqvist/NomadNet) daemon as a subprocess, serving pages and files over Reticulum. Other NomadNet users can connect to your node to browse content.
 
-**Requires:** `pip install nomadnet` (or `--with-nomadnet` during bootstrap)
+**Requires:** `pip install nomadnet` (the `nomadnet` extra)
 
 **Important:** NomadNet creates its own Reticulum instance, so both reticulumPi and NomadNet must connect to a shared `rnsd` daemon. Set `use_shared_instance: true` in your config when this plugin is enabled.
 
@@ -99,7 +89,7 @@ NomadNet supports executable `.mu` pages -- Python scripts that generate content
 ### Accessing the TUI over SSH
 
 ```bash
-sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/nomadnet \
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/nomadnet \
   --textui \
   --config /var/lib/reticulumpi/.nomadnet-tui \
   --rnsconfig /var/lib/reticulumpi/.reticulum
@@ -111,8 +101,8 @@ The TUI uses a separate browse-only config directory so the daemon continues ser
 
 Manages a [MeshChat](https://github.com/liamcottle/reticulum-meshchat) web UI server as a subprocess. MeshChat provides browser-based messaging over Reticulum/LXMF.
 
-**Requires:** a separately reviewed MeshChat checkout and virtual environment. The
-transactional installer does not install or update MeshChat.
+**Requires:** a separately reviewed MeshChat checkout and virtual environment. ReticulumPi does
+not install or update MeshChat.
 
 Production additionally requires the complete source and virtual-environment tree under a
 root-owned, non-writable path (the supported example is
@@ -121,20 +111,12 @@ external-artifact manifest. Keep `storage_dir` under `/var/lib/reticulumpi`, out
 immutable tree. Missing, mutable, writable, moved, or digest-mismatched deployments are rejected
 before the plugin is constructed.
 
-Stage and review that tree independently; the transactional administrator never installs MeshChat
-or promotes a mutable predecessor checkout into the external-artifact trust domain. Generate its
-manifest digest without executing MeshChat:
+Stage and review that tree independently. Generate its manifest digest without executing
+MeshChat:
 
 ```bash
-reticulumpi-admin external-artifact digest --kind tree /srv/reticulumpi-external/meshchat
+python -m reticulumpi.external_artifacts --kind tree /srv/reticulumpi-external/meshchat
 ```
-
-During the first mutable-layout bridge, a legacy `install_dir` and nested `storage_dir` are planned
-together. From one locked config hash the administrator atomically points `install_dir` at the
-pre-staged `/srv` tree and `storage_dir` at `/var/lib/reticulumpi/meshchat/storage`. Only the writable
-storage tree is migrated. The predecessor code and virtual environment remain untouched so exact
-legacy rollback can restore the original config and storage and restart the retained checkout; the
-independently staged tree remains immutable and inactive.
 
 **Important:** Set `use_shared_instance: true` when this plugin is enabled.
 
@@ -156,7 +138,7 @@ independently staged tree remains immutable and inactive.
 
 Secure real-time web UI for monitoring your node. Shows system metrics, plugin status, network interfaces, connectivity health, routing table with charts, transport hub status, mesh nodes, peer telemetry, sensor data, messages, and emergency broadcasts -- all updating live over WebSocket.
 
-**Requires:** `pip install aiohttp` (or `--with-dashboard` during bootstrap)
+**Requires:** `pip install aiohttp` (the `dashboard` extra)
 
 | Option | Default | Description |
 |--------|---------|-------------|
@@ -420,7 +402,7 @@ State transitions (online/offline, peer count changes) are published as events f
 
 **Auto-RNS configuration:** When `auto_configure_rns: true`, the plugin adds a `[[Yggdrasil TCP Interface]]` section to the Reticulum config on first run, listening on the node's Yggdrasil IPv6 address. This makes the node reachable by any other Reticulum node on the Yggdrasil network without manual config.
 
-**Requirements:** `sudo apt-get install yggdrasil && sudo systemctl enable --now yggdrasil`. The bootstrap script handles this with `--with-yggdrasil`.
+**Requirements:** `sudo apt-get install yggdrasil && sudo systemctl enable --now yggdrasil`.
 
 ## Example Plugin
 

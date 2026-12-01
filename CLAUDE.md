@@ -23,7 +23,6 @@ make test                          # full suite (pytest -n 2 --timeout=60)
 make lint                          # ruff check src/ plugins/ tests/
 make format                        # ruff format + --fix
 make test-cov                      # pytest with coverage report
-sudo bash scripts/update.sh        # deploy: pull, pip upgrade, sync systemd, restart
 ```
 
 Single plugin test: `.venv/bin/pytest tests/test_<plugin_name>.py -v`
@@ -57,6 +56,6 @@ Debug (no parallelism): `.venv/bin/pytest tests/test_foo.py -v -n0`
 - `src/reticulumpi/builtin_plugins/` -- built-ins listed in the generated code reference
   ([details](src/reticulumpi/builtin_plugins/CLAUDE.md))
 - `tests/` -- automated regression suite ([details](tests/CLAUDE.md))
-- `scripts/` -- bootstrap.sh, update.sh, offline simulation
+- `scripts/` -- privileged helper scripts, offline simulation, NomadNet and MeshChat launchers
 - `config/` -- example YAML configs, Reticulum config templates, systemd units
 - `docs/` -- plugin-development.md, api-reference.md, install-layout.md

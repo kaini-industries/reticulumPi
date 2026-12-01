@@ -120,21 +120,6 @@ WebSockets, deletes the bootstrap file, and requires a fresh login. Passwords su
 environment or configuration remain operator-managed and cannot be overwritten through
 the dashboard.
 
-During a bridge upgrade, the root administrator rotates only credentials with concrete legacy
-exposure evidence: a plaintext Dashboard setting, a plaintext value embedded in the replaced
-legacy unit, an outstanding bootstrap file, or a legacy/malformed auto-managed hash. It removes
-the plaintext configuration line while the service is stopped, writes a new auto-managed hash
-and mode-`0600` bootstrap file atomically, deletes the session database/WAL/SHM, and never emits
-the generated value to stdout, stderr, the journal, or logs. A plaintext unit environment can
-be rotated automatically only when a complete signed source/install bundle replaces that unit;
-a wheel-only upgrade fails closed. Explicit modern `password_hash` configuration is
-operator-managed and is preserved. Credential-bearing `reticulumpi.service.d` fragments are
-different: fragments containing plaintext, a password hash, or any `EnvironmentFile=` directive
-are included in the verified managed-file backup and removed while the service is stopped. An
-automatic rollback restores them. Operators that intentionally provision credentials through a
-protected environment must review and recreate that override explicitly after a successful
-upgrade; the transaction does not trust an opaque environment file across the boundary.
-
 ## Response policy
 
 Security headers apply to successes, redirects, and errors. Authenticated API caching is

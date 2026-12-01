@@ -26,7 +26,7 @@ set carried by the signed ReticulumPi bundle.
 - **Plugin hot-reload** -- enable/disable plugins at runtime without restarting
 - **Persistent identity** -- stable cryptographic identity across restarts
 - **Shared or standalone mode** -- coexists with `rnsd` or runs interfaces directly
-- **Deployment automation** -- bootstrap script, systemd service, Docker support
+- **Deployment** -- systemd units and Docker support
 - **CI** -- lint, format, packaging, dashboard browser, and test lanes on Python 3.11 and 3.12;
   the container image and the dependency audit are checked weekly
 - **No Reticulum fork** -- installs `rns` as a pip dependency, always upgradeable
@@ -42,8 +42,7 @@ set carried by the signed ReticulumPi bundle.
 | **[Connectivity Guide](docs/connectivity-guide.md)** | LoRa, serial, packet radio, I2P hardware and setup |
 | **[Solar Power Build](docs/solar-power-build.md)** | Off-grid solar-powered node hardware guide |
 | **[Troubleshooting](docs/troubleshooting.md)** | Common problems and solutions |
-| **[Install Layout](docs/install-layout.md)** | How files move from git clone to running system |
-| **[Upgrade and Rollback](docs/upgrade-and-rollback.md)** | Transactional releases, backups, and recovery |
+| **[Install Layout](docs/install-layout.md)** | The service filesystem layout the systemd units expect |
 | **[Container Deployment](docs/container-deployment.md)** | Persistent data, networking, and hardware access |
 | **[Dashboard Operations](docs/dashboard-operations.md)** | Authentication, TLS, local tokens, and recovery |
 | **[Hardware Validation](docs/hardware-validation.md)** | Raspberry Pi hardware acceptance checks |
@@ -61,9 +60,7 @@ set carried by the signed ReticulumPi bundle.
   Noble for production; Linux/macOS are supported development environments
 - System packages: `python3`, `python3-venv`, `python3-pip`, `git`
 
-> **Note:** Bootstrap is now a thin launcher for transactional `reticulumpi-admin`. Install
-> required OS packages for the selected production lane explicitly; bootstrap never runs `apt`, follows a Git branch,
-> or mutates a live environment.
+> **Note:** Install required OS packages explicitly. Nothing in this repository runs `apt`.
 
 ### Optional Hardware
 
@@ -75,16 +72,15 @@ set carried by the signed ReticulumPi bundle.
 
 ### Optional System Packages
 
-Install these OS packages separately. Bootstrap flags select packaged Python extras or
-reviewed helpers; they do not mutate the operating-system package set.
+Install these OS packages separately. The Python packages come from the named extras.
 
-| Package | Bootstrap Flag | Purpose |
+| Package | How to install | Purpose |
 |---------|---------------|---------|
 | `nodejs`, `npm` | Manual reviewed MeshChat deployment | MeshChat frontend build |
-| `i2pd` | Install before `--with-i2p` reminder | I2P anonymous network router (SAM API) |
-| `yggdrasil` | Install before `--with-yggdrasil` reminder | Encrypted IPv6 overlay network |
-| `aiohttp` (pip) | `--with-dashboard` | Web dashboard HTTP server |
-| `rnodeconf` (pip) | `--with-lora` | RNode firmware flashing |
+| `i2pd` | OS package | I2P anonymous network router (SAM API) |
+| `yggdrasil` | OS package | Encrypted IPv6 overlay network |
+| `aiohttp` (pip) | `dashboard` extra | Web dashboard HTTP server |
+| `rnodeconf` (pip) | `lora` extra | RNode firmware flashing |
 
 ### External Tools (per plugin)
 
@@ -144,87 +140,19 @@ Run locally:
 
 ## Raspberry Pi Deployment
 
-### Automated Setup
+> **Status, November 2026:** ReticulumPi has no installer. The transactional installer
+> (`reticulumpi-admin`, `scripts/bootstrap.sh`, and `scripts/update.sh`) was removed, so nothing
+> in this repository installs the service, upgrades it, or rolls it back. The removed files
+> remain in Git history.
 
-> **Status, November 2026:** this path and [Updating](#updating) cannot currently be completed.
-> Nothing in this repository builds the recovery-administrator package or the signed bundle they
-> require, and no packages are published. The developer setup below is the only installation
-> that works from this repository as it stands. See the [release process](docs/release-process.md).
+### Running as a Service
 
-Bootstrap validates arguments and delegates to an independently installed transactional
-administrator. It defaults to a non-mutating dry run. It never imports Python or selects an
-administrator from the release bundle, checkout, `PATH`, or mutable `current` release.
+The units under `systemd/` define the service. They run as the `reticulumpi` user, expect a
+virtual environment at `/opt/reticulumpi/current/.venv` and configuration at
+`/etc/reticulumpi/config.yaml`, and keep state under `/var/lib/reticulumpi`. Creating that layout
+is a manual step; [docs/install-layout.md](docs/install-layout.md) describes it.
 
-Before the first production dry run or apply, install the separately signed ReticulumPi
-recovery-administrator package. It must provide a regular, root-owned, non-group/other-writable
-`/usr/sbin/reticulumpi-admin` (or `/usr/bin/reticulumpi-admin`) beneath equally protected path
-components. If that prerequisite is absent, both compatibility launchers fail closed; a first
-install cannot safely bootstrap its privileged verifier from the artifact it has not yet
-verified. Never take the administrator from inside the bundle it verifies.
-
-Production dry runs and applies require an extracted, signed release bundle with its
-`SHA256SUMS` and `SHA256SUMS.minisig`; review the plan, then apply the same bundle as root:
-
-Before the first production run, provision the independently obtained ReticulumPi release
-public key as a regular root-owned, non-writable file at
-`/usr/share/reticulumpi/release.pub`, and install `/usr/bin/minisign`. Do not copy the trust key
-from the bundle it is meant to verify.
-
-```bash
-# Review and install the exact signed release bundle:
-/usr/sbin/reticulumpi-admin install \
-  --bundle /path/to/extracted-reticulumpi-bundle --dry-run
-sudo /usr/sbin/reticulumpi-admin install \
-  --bundle /path/to/extracted-reticulumpi-bundle --apply --start
-
-# The compatibility launcher is available only after the same prerequisite:
-bash scripts/bootstrap.sh --bundle /path/to/extracted-reticulumpi-bundle --dry-run
-
-# With NomadNet page server support:
-sudo bash scripts/bootstrap.sh --bundle /path/to/extracted-reticulumpi-bundle \
-  --apply --with-nomadnet --start
-
-# With LoRa/RNode support (installs rnodeconf for firmware flashing):
-sudo bash scripts/bootstrap.sh --bundle /path/to/extracted-reticulumpi-bundle \
-  --apply --with-lora
-
-# With the real-time web dashboard (installs aiohttp):
-sudo bash scripts/bootstrap.sh --bundle /path/to/extracted-reticulumpi-bundle \
-  --apply --with-dashboard --start
-
-# Select reviewed privileged helpers only when their plugins are used:
-sudo bash scripts/bootstrap.sh --bundle /path/to/extracted-reticulumpi-bundle \
-  --apply --with-captive-portal --with-chrony-control
-
-# Install to a custom directory (default: /srv/reticulumpi):
-sudo bash scripts/bootstrap.sh --bundle /path/to/extracted-reticulumpi-bundle \
-  --apply --install-root /srv/reticulumpi --with-nomadnet
-
-```
-
-For local planning only, a non-root developer with the trusted system administrator already
-installed can explicitly allow an unsigned checkout:
-
-```bash
-RETICULUMPI_ADMIN_ALLOW_UNSIGNED_DEV=1 bash scripts/bootstrap.sh --dry-run
-```
-
-That escape is rejected for root and can never be used with `--apply`.
-
-Production in-place installs are rejected. Application code and virtual environments are
-root-owned; the service account can write only runtime state. Privileged operations use the
-root-owned control broker; bootstrap installs no sudo rules.
-
-The administrator durably records `state: preparing` before it creates the candidate release or
-virtual environment. It creates an isolated root-owned release, installs selected Python extras,
-backs up configuration and state before path/configuration mutation, atomically switches
-`current`, renders selected
-units/helpers, and rolls back on readiness failure. MeshChat, OS packages, hardware groups,
-node naming, and external decoders remain explicit operator steps.
-
-For a detailed explanation of how files move from your git clone through bootstrap to the running system, see [docs/install-layout.md](docs/install-layout.md).
-
-After bootstrap, configure and start:
+Once the layout exists, configure and start:
 
 ```bash
 # Edit the Reticulum config (network interfaces)
@@ -233,7 +161,7 @@ sudo nano /var/lib/reticulumpi/.reticulum/config
 # Optionally edit the app config (plugin settings, identity path, etc.)
 sudo nano /etc/reticulumpi/config.yaml
 
-# Start the service (use both if --with-nomadnet was used)
+# Start the service (start rnsd as well when using a shared Reticulum instance)
 sudo systemctl start rnsd reticulumpi
 
 # Watch the logs
@@ -267,33 +195,9 @@ reticulumpi --check --config ~/.config/reticulumpi/config.yaml
 reticulumpi --list-plugins
 ```
 
-### Updating
-
-Run both phases against the same signed release bundle using the independently installed,
-root-owned administrator. An unsigned source checkout is valid only for the non-root development
-dry run shown above and can never be applied:
-
-```bash
-bash scripts/update.sh --bundle /path/to/extracted-reticulumpi-bundle --dry-run
-sudo bash scripts/update.sh --bundle /path/to/extracted-reticulumpi-bundle --apply
-
-# Or use the administrator directly
-reticulumpi-admin upgrade --bundle /path/to/extracted-reticulumpi-bundle \
-  --install-root /srv/reticulumpi --dry-run
-sudo reticulumpi-admin upgrade --bundle /path/to/extracted-reticulumpi-bundle \
-  --install-root /srv/reticulumpi --apply
-sudo reticulumpi-admin rollback --dry-run
-sudo reticulumpi-admin rollback --apply
-```
-
-The updater never performs `git pull` and never changes the active virtual environment in
-place. It builds a candidate release, runs `pip check`, records a backup and transaction
-journal, switches the `current` symlink atomically, and restores the previous release if
-the service does not become active. See [Upgrade and Rollback](docs/upgrade-and-rollback.md).
-
 ## Web Dashboard
 
-The web dashboard provides real-time monitoring and management of your ReticulumPi node. Enable it with `--with-dashboard` during bootstrap or by enabling the `web_dashboard` plugin in your config.
+The web dashboard provides real-time monitoring and management of your ReticulumPi node. Install the `dashboard` extra and enable the `web_dashboard` plugin in your config.
 
 ### Dashboard Sections
 
@@ -767,7 +671,7 @@ sudo journalctl -u reticulumpi -g "active at" --no-pager
 Or compute them from identity files:
 
 ```bash
-sudo -u reticulumpi /srv/reticulumpi/current/.venv/bin/python3 -c "
+sudo -u reticulumpi /opt/reticulumpi/current/.venv/bin/python3 -c "
 import RNS
 RNS.Reticulum('/var/lib/reticulumpi/.reticulum', loglevel=RNS.LOG_CRITICAL)
 for label, path in [
@@ -883,7 +787,7 @@ reticulumPi/
 │   ├── plugin-development.md       # Plugin development guide (full walkthrough)
 │   ├── api-reference.md            # REST API & WebSocket documentation
 │   ├── connectivity-guide.md       # Hardware, radio, and interface guide
-│   ├── install-layout.md           # Detailed install directory & file flow docs
+│   ├── install-layout.md           # Service filesystem layout the units expect
 │   ├── troubleshooting.md          # FAQ and common issues
 │   └── solar-power-build.md        # Off-grid solar-powered node hardware guide
 ├── config/
@@ -900,7 +804,6 @@ reticulumPi/
 │   │   └── offline_profile.yaml    # Narrow forced-offline runtime overlay
 ├── src/reticulumpi/
 │   ├── __init__.py                 # Package metadata
-│   ├── admin_cli.py                # Transactional root administrator
 │   ├── control_broker.py           # Enumerated privileged operation broker
 │   ├── migrations.py               # Transactional SQLite migrations
 │   ├── _paths.py                   # Path resolution utilities
@@ -1019,8 +922,6 @@ reticulumPi/
 ├── plugins/
 │   └── example_plugin.py           # Scaffold copy (for easy access)
 ├── scripts/
-│   ├── bootstrap.sh                # Compatibility launcher for reticulumpi-admin
-│   ├── update.sh                   # Compatibility launcher for transactional upgrade
 │   ├── simulate_offline.sh         # Broker-only firewall/runtime-overlay helper
 │   ├── nomadnet-tui.sh             # Launch NomadNet TUI over SSH
 │   └── meshchat_launcher.py        # MeshChat wrapper (timeout patching + logging)
