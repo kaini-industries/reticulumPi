@@ -1,7 +1,8 @@
 name: Container
 
 # The image is not part of the pull-request gate. It is built and booted weekly, and on a pull
-# request that changes what goes into it. A newly published CVE fails only the scheduled run.
+# request that changes what goes into it. The vulnerability scans run only on the schedule or a
+# manual dispatch, so neither a newly published CVE nor a scanner download can fail a pull request.
 on:
   schedule:
     - cron: "43 9 * * 1"
@@ -86,6 +87,7 @@ jobs:
           reticulumpi:${{ matrix.suffix }}
           ${{ matrix.platform }}
       - name: Report all runtime image vulnerabilities
+        if: github.event_name != 'pull_request'
         uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7.4.0
         with:
           image: reticulumpi:${{ matrix.suffix }}
@@ -97,6 +99,7 @@ jobs:
           grype-version: v0.110.0
           cache-db: true
       - name: Upload complete runtime vulnerability report
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: vulnerability-report-${{ matrix.suffix }}
