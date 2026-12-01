@@ -146,6 +146,11 @@ Run locally:
 
 ### Automated Setup
 
+> **Status, November 2026:** this path and [Updating](#updating) cannot currently be completed.
+> Nothing in this repository builds the recovery-administrator package or the signed bundle they
+> require, and no packages are published. The developer setup below is the only installation
+> that works from this repository as it stands. See the [release process](docs/release-process.md).
+
 Bootstrap validates arguments and delegates to an independently installed transactional
 administrator. It defaults to a non-mutating dry run. It never imports Python or selects an
 administrator from the release bundle, checkout, `PATH`, or mutable `current` release.
@@ -155,9 +160,7 @@ recovery-administrator package. It must provide a regular, root-owned, non-group
 `/usr/sbin/reticulumpi-admin` (or `/usr/bin/reticulumpi-admin`) beneath equally protected path
 components. If that prerequisite is absent, both compatibility launchers fail closed; a first
 install cannot safely bootstrap its privileged verifier from the artifact it has not yet
-verified. No packages are published: build the recovery package and a signed bundle as described
-in the [release process](docs/release-process.md), and never take the administrator from inside
-the bundle it verifies.
+verified. Never take the administrator from inside the bundle it verifies.
 
 Production dry runs and applies require an extracted, signed release bundle with its
 `SHA256SUMS` and `SHA256SUMS.minisig`; review the plan, then apply the same bundle as root:
