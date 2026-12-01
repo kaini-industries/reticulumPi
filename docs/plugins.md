@@ -360,6 +360,8 @@ mismatched members fail closed instead of silently creating a counter under an o
 
 A Pi can run both networks using two USB LoRa radios -- one with Meshtastic firmware (this plugin), one with RNode firmware (Reticulum interfaces).
 
+Only one Meshtastic gateway runs per node. A second Meshtastic radio cannot be added as another gateway; the same holds for the MeshCore gateway. The LoRa Link Tester uses its own, separate Meshtastic radio.
+
 ### Dashboard & Info Bot Integration
 
 - Dashboard shows Meshtastic section with nodes, status, and message counts
