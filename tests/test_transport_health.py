@@ -423,3 +423,78 @@ class TestPersistence:
         assert via_hash in plugin2._transport_nodes
         assert plugin2._transport_nodes[via_hash]["paths_via"] == 1
         plugin2.stop()
+
+
+# ---------------------------------------------------------------------------
+# Node name lookup
+# ---------------------------------------------------------------------------
+
+
+class _NodeMap:
+    """network_map stand-in that answers keyed lookups and fails on a full scan."""
+
+    def __init__(self, nodes):
+        self._nodes = nodes
+        self.lookups = []
+
+    def get_node_by_hash(self, raw_hash):
+        self.lookups.append(raw_hash)
+        node = self._nodes.get(raw_hash)
+        return dict(node) if node else None
+
+    def get_known_nodes(self, limit=None):
+        raise AssertionError("name lookup must not copy and sort every known node")
+
+
+class TestNodeNameLookup:
+    @patch("RNS.Transport")
+    def test_new_transport_node_is_named_by_one_keyed_lookup(
+        self, mock_transport, mock_app, base_config
+    ):
+        via_hash = "cc" * 16
+        node_map = _NodeMap(
+            {bytes.fromhex(via_hash): {"app_data_str": "Relay One", "app_name": "lxmf.delivery"}}
+        )
+        plugins = {
+            "connectivity_monitor": _mock_routing_data([(via_hash, "TCPInterface")]),
+            "network_map": node_map,
+        }
+        mock_app.get_plugin.side_effect = plugins.get
+        plugin = _make_plugin(mock_app, base_config)
+        plugin.start()
+
+        plugin._run_check()
+
+        assert plugin._transport_nodes[via_hash]["node_name"] == "Relay One"
+        assert node_map.lookups == [bytes.fromhex(via_hash)]
+        plugin.stop()
+
+    @patch("RNS.Transport")
+    def test_name_falls_back_to_app_name_then_empty(self, mock_transport, mock_app, base_config):
+        named, unnamed = "aa" * 16, "bb" * 16
+        node_map = _NodeMap(
+            {
+                bytes.fromhex(named): {"app_data_str": "", "app_name": "nomadnetwork.node"},
+                bytes.fromhex(unnamed): {"app_data_str": "", "app_name": ""},
+            }
+        )
+        mock_app.get_plugin.side_effect = {"network_map": node_map}.get
+        plugin = _make_plugin(mock_app, base_config)
+
+        assert plugin._resolve_node_name(named) == "nomadnetwork.node"
+        assert plugin._resolve_node_name(unnamed) == ""
+        assert plugin._resolve_node_name("dd" * 16) == ""  # not in the map
+        assert plugin._resolve_node_name("not-hex") == ""
+
+    @patch("RNS.Transport")
+    def test_name_is_empty_without_a_usable_network_map(
+        self, mock_transport, mock_app, base_config
+    ):
+        plugin = _make_plugin(mock_app, base_config)
+
+        mock_app.get_plugin.side_effect = None
+        mock_app.get_plugin.return_value = None
+        assert plugin._resolve_node_name("cc" * 16) == ""
+
+        mock_app.get_plugin.return_value = object()  # no keyed lookup available
+        assert plugin._resolve_node_name("cc" * 16) == ""
