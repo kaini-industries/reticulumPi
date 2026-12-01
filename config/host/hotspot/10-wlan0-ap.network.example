@@ -1,0 +1,15 @@
+# Static address for the hotspot interface (systemd-networkd).
+#
+# Example only. Install as /etc/systemd/network/10-wlan0-ap.network.
+# dnsmasq serves DHCP, so networkd's own DHCP server stays off.
+[Match]
+Name=wlan0
+
+[Network]
+Address=10.0.0.1/24
+DHCPServer=no
+IPMasquerade=no
+LinkLocalAddressing=no
+
+[Link]
+RequiredForOnline=no

@@ -1,0 +1,7 @@
+# Optional. Install as /etc/systemd/system/-.slice.d/99-oomd.conf, then run
+# `sudo systemctl daemon-reload`. Requires systemd-oomd to be enabled.
+#
+# Lets systemd-oomd stop the heaviest swap user when swap is nearly full,
+# before the whole system stalls.
+[Slice]
+ManagedOOMSwap=kill
