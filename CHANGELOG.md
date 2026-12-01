@@ -38,6 +38,11 @@ changes rather than a promoted artifact.
   `radiosonde_tracker`, `ais_receiver`, `acars_decoder`, and `ism_decoder`, plus the optional
   `sdr_scheduler` settings. The README, plugin guide, and example config now state that a node
   runs one Meshtastic gateway and one MeshCore gateway.
+- Added `message_storage_limit_mb` (default 150) to `nomadnet_server`. It is written as
+  `message_storage_limit` into the NomadNet config that ReticulumPi creates. NomadNet's own
+  default of 2000 MB lets a propagation node's in-memory message index grow to several GB; on the
+  production Pi the daemon held about 350 MB for 170,000 messages totalling 142 MB. An existing
+  NomadNet config is not edited; the plugin warns when it disagrees with a configured limit.
 
 ### Changed
 

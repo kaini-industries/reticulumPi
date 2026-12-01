@@ -82,6 +82,11 @@ reticulumpi:
     #  config_dir: /var/lib/reticulumpi/.nomadnet
     #  node_name: MyNode  # Defaults to top-level node_name
     #  enable_propagation: false
+    #  # Message bytes a propagation node may store. NomadNet keeps about 2 KB of
+    #  # RAM per stored message, and its own default of 2000 allows several GB.
+    #  # Written only when ReticulumPi creates the NomadNet config; if that file
+    #  # already exists, set message_storage_limit under [node] there instead.
+    #  message_storage_limit_mb: 150
     #  auto_restart: true
     #  max_restarts: 5
     #  nice_level: 10          # Added to current nice (0-19, higher = lower priority)

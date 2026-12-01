@@ -45,7 +45,16 @@ enable_node = yes
 node_name = {node_name}
 announce_at_start = yes
 disable_propagation = {disable_propagation}
+message_storage_limit = {message_storage_limit}
 """
+
+# NomadNet's own default lets a propagation node store 2000 MB of messages.
+# LXMF keeps an index entry in memory for every stored message.  On a
+# production node that was about 2 KB of RAM per message for messages
+# averaging under 1 KB, so the default allows several GB of RAM.  150 MB of
+# messages is about 400 MB at that ratio.
+_DEFAULT_MESSAGE_STORAGE_LIMIT_MB = 150
+_NOMADNET_DEFAULT_STORAGE_LIMIT_MB = 2000
 
 
 class NomadNetServer(PluginBase):
@@ -96,6 +105,16 @@ class NomadNetServer(PluginBase):
         violation_count = self.config.get("cpu_violation_count", 3)
         if not isinstance(violation_count, int) or violation_count < 2:
             raise ValueError("cpu_violation_count must be an integer >= 2")
+
+        storage_limit = self.config.get(
+            "message_storage_limit_mb", _DEFAULT_MESSAGE_STORAGE_LIMIT_MB
+        )
+        if (
+            isinstance(storage_limit, bool)
+            or not isinstance(storage_limit, (int, float))
+            or storage_limit < 1
+        ):
+            raise ValueError("message_storage_limit_mb must be a number >= 1")
 
         auth = self.config.get("auth")
         if auth:
@@ -544,10 +563,17 @@ class NomadNetServer(PluginBase):
 
         Only writes if no config file exists yet. This avoids the old
         launch-wait-patch-restart cycle: NomadNet starts correctly on the
-        very first launch with node hosting already enabled.
+        very first launch with node hosting already enabled.  An existing
+        file belongs to the operator and is never edited; if it disagrees
+        with an explicitly configured storage limit, say so.
         """
         config_file = os.path.join(self._config_dir, "config")
+        storage_limit = self.config.get(
+            "message_storage_limit_mb", _DEFAULT_MESSAGE_STORAGE_LIMIT_MB
+        )
         if os.path.isfile(config_file):
+            if "message_storage_limit_mb" in self.config:
+                self._warn_if_storage_limit_differs(config_file, storage_limit)
             return
 
         node_name = self.config.get("node_name") or self.app.node_name
@@ -557,6 +583,7 @@ class NomadNetServer(PluginBase):
         content = _DEFAULT_NOMADNET_CONFIG.format(
             node_name=node_name,
             disable_propagation=disable_propagation,
+            message_storage_limit=f"{storage_limit:g}",
         )
 
         try:
@@ -568,6 +595,47 @@ class NomadNetServer(PluginBase):
             )
         except OSError:
             self.log.exception("Failed to write default NomadNet config")
+
+    def _warn_if_storage_limit_differs(self, config_file: str, wanted: float) -> None:
+        """Warn when an existing NomadNet config will not apply *wanted*."""
+        found: float | None = None
+        section = ""
+        try:
+            with open(config_file) as f:
+                for raw in f:
+                    line = raw.strip()
+                    header = re.fullmatch(r"\[\s*([^\]]+?)\s*\]", line)
+                    if header:
+                        section = header.group(1).lower()
+                        continue
+                    setting = re.fullmatch(
+                        r"message_storage_limit\s*=\s*([^\s#]+)\s*(?:#.*)?", line
+                    )
+                    if section == "node" and setting:
+                        try:
+                            found = float(setting.group(1))
+                        except ValueError:
+                            found = None
+        except OSError:
+            self.log.debug("Could not read %s", config_file, exc_info=True)
+            return
+
+        if found is not None and abs(found - wanted) < 1e-9:
+            return
+        if found is None:
+            current = (
+                "sets no message_storage_limit, so NomadNet uses "
+                f"{_NOMADNET_DEFAULT_STORAGE_LIMIT_MB} MB"
+            )
+        else:
+            current = f"sets message_storage_limit = {found:g}"
+        self.log.warning(
+            "%s %s. message_storage_limit_mb: %g is written only when ReticulumPi creates "
+            "that file; set message_storage_limit under [node] there and restart NomadNet.",
+            config_file,
+            current,
+            wanted,
+        )
 
     def _install_example_pages(self) -> None:
         existing = glob.glob(os.path.join(self._pages_dir, "*.mu"))
