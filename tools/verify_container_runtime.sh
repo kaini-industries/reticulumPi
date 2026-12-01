@@ -169,6 +169,8 @@ from hashlib import sha256
 from pathlib import Path
 import sys
 
+# When this pin changes, delete docker/security/python-3.14.10-cve-2026-119170.openvex.json
+# and its vex input in .github/workflows/container.yml in the same change.
 assert sys.version_info[:3] == (3, 14, 10)
 
 for name in ("ensurepip", "pip", "setuptools", "wheel"):

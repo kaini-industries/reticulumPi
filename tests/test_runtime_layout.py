@@ -147,19 +147,10 @@ def test_container_test_context_excludes_local_secrets_and_tooling():
     } <= ignored
 
 
-def test_container_test_stage_runs_as_nonroot_and_runtime_stays_wheel_only():
+def test_container_runtime_stays_wheel_only():
     dockerfile = (ROOT / "docker" / "Dockerfile").read_text(encoding="utf-8")
-    test_stage, runtime_stage = dockerfile.split(
-        "FROM ${PYTHON_TRIXIE_IMAGE} AS runtime", maxsplit=1
-    )
+    _, runtime_stage = dockerfile.split("FROM ${PYTHON_TRIXIE_IMAGE} AS runtime", maxsplit=1)
 
-    assert "COPY --chown=reticulumpi-test:reticulumpi-test . ." in test_stage
-    assert "USER reticulumpi-test" in test_stage
-    assert "ARG PYTEST_WORKERS=2" in test_stage
-    assert "ARG PYTEST_TIMEOUT=60" in test_stage
-    assert (
-        'pytest tests/ -q --tb=short -n "$PYTEST_WORKERS" --timeout="$PYTEST_TIMEOUT"' in test_stage
-    )
     assert "COPY --from=wheel-artifact" in runtime_stage
     assert "COPY . ." not in runtime_stage
     assert "gcc" not in runtime_stage

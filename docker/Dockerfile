@@ -1,39 +1,11 @@
 # syntax=docker/dockerfile:1.7
+# Moving off Python 3.14.10 also means updating the interpreter pin in
+# tools/verify_container_runtime.sh and deleting the CVE-2026-119170 statement; see
+# docker/security/README.md.
 ARG PYTHON_TRIXIE_IMAGE=python:3.14.10-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
 
 FROM scratch AS wheel-artifact
 COPY dist/reticulumpi-*.whl /wheels/
-
-FROM ${PYTHON_TRIXIE_IMAGE} AS test
-
-ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PYTHONDONTWRITEBYTECODE=1
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends git && \
-    rm -rf /var/lib/apt/lists/* && \
-    groupadd --gid 10001 reticulumpi-test && \
-    useradd --uid 10001 --gid 10001 --no-create-home --home-dir /tmp reticulumpi-test && \
-    install -d -o reticulumpi-test -g reticulumpi-test /test
-WORKDIR /test
-COPY --from=wheel-artifact /wheels/*.whl /tmp/wheels/
-COPY constraints/production-universal-dashboard-nomadnet.txt /tmp/constraints/runtime.txt
-RUN set -eu; \
-    python -m pip install --require-hashes --only-binary :all: \
-        --requirement /tmp/constraints/runtime.txt; \
-    set -- /tmp/wheels/reticulumpi-*.whl; \
-    test "$#" -eq 1; \
-    python -m pip install "${1}[dev]"; \
-    python -m pip check
-# The test target intentionally carries the repository fixtures and documentation.
-# Runtime remains wheel-only below.  Copying the complete (dockerignored) context
-# keeps repository-level tests such as tools/check_docs.py honest inside Trixie.
-COPY --chown=reticulumpi-test:reticulumpi-test . .
-USER reticulumpi-test
-ARG PYTEST_WORKERS=2
-ARG PYTEST_TIMEOUT=60
-RUN python -c "from importlib.resources import files; p = files('reticulumpi.builtin_plugins.web_dashboard').joinpath('static/index.html'); assert p.is_file(), p" && \
-    pytest tests/ -q --tb=short -n "$PYTEST_WORKERS" --timeout="$PYTEST_TIMEOUT"
 
 FROM ${PYTHON_TRIXIE_IMAGE} AS runtime
 

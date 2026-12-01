@@ -27,8 +27,8 @@ set carried by the signed ReticulumPi bundle.
 - **Persistent identity** -- stable cryptographic identity across restarts
 - **Shared or standalone mode** -- coexists with `rnsd` or runs interfaces directly
 - **Deployment automation** -- bootstrap script, systemd service, Docker support
-- **CI** -- lint, format, packaging, container, dashboard browser, and test lanes on Python 3.11
-  and 3.12
+- **CI** -- lint, format, packaging, dashboard browser, and test lanes on Python 3.11 and 3.12;
+  the container image and the dependency audit are checked weekly
 - **No Reticulum fork** -- installs `rns` as a pip dependency, always upgradeable
 
 ## Documentation
@@ -573,19 +573,6 @@ NomadNet data (identity, pages, files) is persisted with the rest of `HOME` in t
 docker exec -it docker-reticulumpi-1 sh
 vi ~/.nomadnet/storage/pages/index.mu
 ```
-
-### Testing in Docker
-
-Run the full test suite inside a container to verify the installed package works correctly:
-
-```bash
-make docker-test          # test on your host architecture
-make docker-test-arm64    # test on ARM64 (Pi architecture, uses QEMU on x86)
-```
-
-The Make targets build one project wheel, install its runtime dependencies from the hashed
-universal production profile in a Debian Trixie/Python 3.14.10 container, install that wheel, and
-run the test suite.
 
 ## Configuration
 

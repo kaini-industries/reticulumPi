@@ -1,4 +1,4 @@
-.PHONY: install dev install-nomadnet test test-serial lab-preflight test-hil test-cov lint format format-check docs-check docs-help-refresh docs-reference-refresh dashboard-assets dashboard-assets-check package-wheel package-check clean docker-test docker-test-arm64
+.PHONY: install dev install-nomadnet test test-serial lab-preflight test-hil test-cov lint format format-check docs-check docs-help-refresh docs-reference-refresh dashboard-assets dashboard-assets-check package-wheel package-check clean
 
 install:
 	python3 -m venv .venv
@@ -91,12 +91,6 @@ package-check: dashboard-assets-check
 		.venv/bin/twine check "$$wheel" "$$sdist"; \
 		.venv/bin/python scripts/verify_wheel.py "$$wheel" \
 			--requirements constraints/production-universal-dashboard-nomadnet.txt
-
-docker-test: package-wheel
-	docker build --target test -f docker/Dockerfile -t reticulumpi-test .
-
-docker-test-arm64: package-wheel
-	docker build --platform linux/arm64 --target test -f docker/Dockerfile -t reticulumpi-test-arm64 .
 
 clean:
 	rm -rf .venv build dist *.egg-info src/*.egg-info
