@@ -1,236 +1,104 @@
-# Project Status and Recovery Roadmap
+# Project Status
 
-Last verified: **2026-09-09**
+Last verified: **2026-11-30**, against `main` at commit `c5e7c63`.
 
-> **Status, November 2026:** the offline-signed release pipeline, its GitHub workflows, and its
-> promotion gates were retired without publishing a release. This snapshot predates that
-> decision and is kept as a dated record; its release, qualification, and Gate 85 items no longer
-> describe planned work.
+This page says where ReticulumPi stands: what runs, what is supported, what is not, and what is
+still open. Read it before picking up work. Every statement about a test run or a device names
+the commit, run, or date it was observed on. Update the date above when you re-verify it.
 
-This document is the tracked resume point for ReticulumPi development. It is not release evidence,
-does not replace the immutable records under `docs/release-verification/`, and grants no production,
-signing, reboot, Gate 85, or publication authority.
+The previous version of this page was a September 2026 recovery roadmap built around the
+offline-signed release pipeline. That pipeline was retired in November 2026, so the roadmap no
+longer describes planned work. It remains in Git history (`git log -- docs/project-status.md`).
 
-## Executive status
+## Where things stand
 
-ReticulumPi has a substantial, healthy software baseline. The v0.3.7 exact-tag CI job passed 5,042
-tests with one Minisign-dependent skip. The
-[generated code reference](generated-code-reference.md) inventories the built-in plugins, public
-events, and Dashboard routes. The full local test, coverage, lint, documentation, Dashboard,
-packaging, and Chromium checks pass on the recovery checkout.
+**Code.** `main` is at `c5e7c63`. The full suite passes on that code: 4,372 tests in a local run on
+2026-11-30 (macOS, Python 3.14), and CI run `46573615480` (attempt 1) passed for the same commit
+on Python 3.11 and 3.12. Tests mock all radios, serial ports, and external tools; none of them
+touches hardware.
 
-Development stalled after the v0.3.7 source freeze. Release qualification became a second,
-mostly ignored codebase of one-shot controllers. Setup and diagnostic failures repeatedly required
-new successor namespaces. At the start of this recovery, no reusable hardware-in-the-loop (HIL)
-or soak runner had been added to the tracked repository. Product development stopped even though
-the application test suite was green. The tracked recovery now includes the first narrow,
-lab-only RNS/RNode smoke lane and its passive Pi/RNode fixture preflight; the broader HIL and soak
-gap remains.
+**Production.** One node runs this code: a Raspberry Pi 5 on Ubuntu 24.04 (ARM64) with Python
+3.12.3. Since 2026-12-01 04:13 UTC it has run the wheel built from `c5e7c63`, with 29 plugins
+enabled. About an hour after that start the service had not restarted and had logged no warnings
+or errors. Before 2026-11-30 the node ran an editable checkout from June 2026.
 
-The recovery strategy is therefore:
+**Releases.** None has been published. `v0.3.7` (2026-08-14) is the latest tag and `main` is 58
+commits past it. Versions come from `setuptools-scm`; see [release process](release-process.md).
 
-1. preserve the v0.3.7 candidate and all historical evidence without weakening its gates;
-2. keep new product work on successor branches from `origin/main`;
-3. replace bespoke qualification controllers with a small, tracked, repeatable lab harness before
-   freezing another candidate; and
-4. qualify one core multi-radio vertical slice before expanding the feature surface again.
+**Deployment.** By hand. The transactional installer and its package builders were removed in
+November 2026, so nothing in the repository installs or upgrades a node.
+[Installation layout](install-layout.md) describes what the systemd units expect.
 
-## v0.3.7 release snapshot
+## What works
 
-This is a status snapshot, not a promotion decision.
+"Automated tests" means the mocked suite above. "In use on the production node" means the
+feature was enabled and its service healthy on the node on 2026-11-30; it is an observation of one
+device, not a qualification.
 
-| Item | Verified state |
-| --- | --- |
-| Signed annotated tag | `v0.3.7`, tag object `73d1807a7048553d0cc4e81357c4b78fce6b13a9`, commit `4376a11e2ae2f2b777cbe9b0b45d168f2ded3a23` |
-| Exact-tag CI | Run `31830509519`, attempt 1, successful |
-| Candidate finalization | Run `31857835143`, attempt 1, successful |
-| Release workflow | Run `31858671507`, attempt 1, waiting |
-| Candidate assembly | Job `94947949177`, successful |
-| Candidate artifact | `signed-release-candidate-v0.3.7`, artifact `9239847203` |
-| Artifact digest | `sha256:788ec62bfbe4b2bfd50fc5053a8f8356282d4028897f9ec074337dd9a44961b7` |
-| Promotion | Job `94948200059`, waiting at the protected `release` environment |
-| GitHub Release | Absent |
-| Physical qualification | Not completed for either supported Pi 5 tuple |
-| Reboot continuity | Not completed |
-| 72-hour soak | Not started |
-| Gate 85 | Not completed or approved |
+| Capability | Implemented | Automated tests | In use on the production node |
+| --- | --- | --- | --- |
+| Plugin lifecycle, dependencies, cleanup | Yes | Yes | Yes |
+| Reticulum TCP and Auto interfaces | Yes | Yes | Yes |
+| RNode LoRa interface | Yes | Yes | Yes (one RNode) |
+| Several RNodes on one node | Yes | Yes | No |
+| Meshtastic gateway | Yes | Yes | Yes |
+| MeshCore gateway | Yes | Yes | Yes |
+| Meshtastic to MeshCore bridge | Yes | Yes | Yes |
+| Two gateways of the same type | No | No | No |
+| Exclusive serial ownership across radios | Yes | Yes | Yes |
+| GPS telemetry | Yes | Yes | Yes |
+| ADS-B and spectrum scanner, one dongle each | Yes | Yes | Yes |
+| FM receiver | Yes | Yes | Yes |
+| Signal decoders sharing a dongle (AIS, ACARS, ISM, NOAA APT, radiosonde, weather alert) | Yes | Yes | No |
+| Dashboard | Yes | Yes, including Chromium tests in CI | Yes |
+| Container image | Yes | Weekly CI build; last run on `main` passed 2026-12-01 UTC | No |
+| Installer, upgrade, and rollback tooling | Removed | No | No |
+| Installation without Internet access | No | No | No |
 
-GitHub reports that the candidate artifact expires at `2026-09-14T02:16:37Z`. GitHub also limits
-an environment approval wait to 30 days, so the waiting promotion job is expected to fail at about
-the same time if it remains unapproved. Under the repository's attempt-1-only and no-rebuild
-policy, that failure would withdraw v0.3.7; it must not be worked around with a rerun or premature
-approval.
+Not observed on any device: Raspberry Pi OS Bookworm with Python 3.11. It is a supported
+platform and CI runs the suite on Python 3.11, but the only node runs Ubuntu 24.04.
 
-The local R32 trail does not establish production readiness. Its v4 preflight made one SSH attempt
-and failed acceptance; v5 and v6 failed before Minisign or network execution; v7 is an inert,
-unsealed design whose pinned temporary inputs are no longer present. No R32 Gate 00, deployment,
-HIL, reboot, soak, Gate 85, or publication is recorded.
+## Known limits
 
-### Immediate v0.3.7 decision
+- **One gateway per type.** A node runs one `meshtastic_gateway` and one `meshcore_gateway`.
+  Plugins are registered by name, and the messaging hub, bridge, responder, and dashboard look a
+  gateway up by that name, so a second radio of the same type cannot be added as another
+  gateway. Different radio types run side by side, and so do several RNodes as Reticulum
+  interfaces. Lifting this limit is not planned.
+- **ADS-B and the spectrum scanner need a dongle each.** They do not go through the SDR
+  scheduler. The FM receiver and the six signal decoders do, and can share one dongle.
+- **No installer.** Installing and upgrading a node is manual, and there is no rollback tooling.
+- **No offline installation.** A node needs Internet access, or wheels fetched by hand, to
+  install its dependencies.
+- **No hardware test tooling.** The lab hardware-in-the-loop runner was removed in November 2026.
+  [Hardware validation](hardware-validation.md) keeps the manual acceptance checks.
+- **Operator guide covers part of the plugin set.** [Built-in plugins](plugins.md) documents the
+  commonly deployed ones. Every built-in plugin except the deprecated `lora_scanner` has an
+  annotated section in `config/reticulumpi/config.example.yaml`.
 
-Only resume v0.3.7 qualification if both physical Pi 5 tuples, all required peripherals, the
-offline public verification material, approved maintenance windows, and enough uninterrupted time
-for both physical passes, their reboot checks, the full 72-hour soak, a signed and authenticated
-Gate 85 record, human review, approval, and promotion are available before the GitHub deadline.
-Every production write, service change, reboot, protected-environment approval, and release
-publication still requires its own explicit human approval.
+## What changed since the September 2026 snapshot
 
-Otherwise, preserve the evidence and let a separately reviewed withdrawal record close v0.3.7.
-Begin the successor only after the repeatable lab qualification path below is tracked and reviewed.
+- The offline-signed release pipeline, its workflows, and its promotion gates were retired
+  without publishing a release. Its frozen evidence stays in the repository unchanged.
+- The transactional installer, its package builders, and the lab hardware-in-the-loop runner
+  were removed.
+- Pull-request CI was cut to the checks that exercise code which runs on the device. The
+  container build and scans moved to a weekly workflow.
+- The production node moved from the June checkout to a wheel built from `main`, with state under
+  `/var/lib/reticulumpi`. Defects found during that move were fixed: loss of the control socket
+  when the service stopped, missing unit ordering after `rnsd` and `gpsd`, a dependency pin with
+  no ARM64 wheel, and a full copy of every plugin database on every start.
 
-## Capability truth matrix
+## Open work
 
-The statuses intentionally distinguish implementation from real-world qualification.
+Nothing is scheduled. These are the gaps a next piece of work would most likely address:
 
-| Capability | Implemented | Deterministic/CI | Tracked integration | Physical HIL | Exact-candidate production |
-| --- | --- | --- | --- | --- | --- |
-| Plugin lifecycle, dependencies, cleanup | Yes | Yes | Partial | Not run | No |
-| Reticulum IP and RNode interfaces | Yes | Yes | Not run | Not run | No |
-| Heterogeneous radios and multiple RNodes | Yes | Yes | No | Not run | No |
-| Meshtastic and MeshCore gateways, one instance per plugin type | Yes | Yes | No | Not run | No |
-| Multiple instances of the same gateway plugin | No | No | No | No | No |
-| Stable serial ownership and recovery | Yes | Yes | No | Not run | No |
-| GPS and Internet loss/recovery | Yes | Yes | No | Not run | No |
-| SDR scheduling across all SDR consumers | Partial | Partial | No | Not run | No |
-| Dashboard | Yes | Yes | Partial | Not run | No |
-| Cross-network messaging | Yes | Yes | No | Not run | No |
-| Transactional install and rollback | Yes | Yes | Partial | Not run | No |
-| Blank-Pi installation without Internet | No complete wheelhouse/appliance | No | No | No | No |
-| Signed build-once release flow | Yes | Yes | Partial | Not run | No |
-| Repeatable HIL and soak tooling | Partial | Yes | Not run | Not run | No |
+- A repeatable way to deploy a build to a node. Today it is a sequence of manual steps.
+- Trying the features marked "No" in the last column above on hardware before relying on them.
+- Operator documentation for the plugins that [Built-in plugins](plugins.md) does not cover.
 
-`Yes` means the layer is implemented or verified, `Partial` means only a documented subset is
-covered, `Not run` means an applicable lane exists but has no recorded execution, and `No` means
-the capability or evidence is absent. The tracked integration coverage is currently limited to
-container/systemd fixtures, browser fixtures, candidate assembly, and the new opt-in lab smoke
-test. No live lab run of that smoke test has been recorded. It covers one authenticated,
-non-mutating control path over one named RNode; it does not cover the complete peripheral fixture,
-installation, reboot, fault recovery, soak, or an exact candidate.
+## Working rules
 
-## Why development stalled
-
-### 1. Qualification mechanics overwhelmed product work
-
-At audit time, all top-level ignored `.codex-*` trees together contained roughly 290 directories,
-1,754 files within those trees, and 81 MiB of allocated data; R17-R32 controller and evidence trees
-made up the majority. The latest v6 and v7 preflight designs alone total more than 11,000 lines.
-None was the tracked, reusable HIL and soak tooling needed by the release process.
-
-### 2. Repeatable diagnostics were treated as one-shot evidence
-
-Candidate identity and promotion must remain one-shot and fail closed. Read-only setup diagnostics
-do not need the same lifecycle. Conflating the two turned recoverable path, ordering, and SSH setup
-errors into terminal revision forks.
-
-### 3. The software and release state diverged
-
-The tracked v0.3.7 verification record still describes pre-tag readiness, while the tag, CI runs,
-signed candidate, and waiting protected job already exist. Ignored local records contain newer
-facts that another clone or CI job cannot discover or authenticate.
-
-### 4. Hardware qualification was specified but not productized
-
-`docs/hardware-validation.md` defined a strong manual contract, but `origin/main` had no HIL or soak
-command, Make target, lab profile, or machine-readable result validator. The tracked recovery now
-adds an opt-in, non-production `make test-hil` smoke test, a passive `make lab-preflight`, and
-create-once JSON results. The first fixed preflight scope covers only the supported Pi tuple and
-the selected RNode; it still lacks candidate artifact checks, install, restart, reboot, the other
-peripherals, fault-recovery, and soak runners.
-The normal suite uses local fixtures and subprocesses, but deliberately excludes live radios,
-external-network production integration, and production credentials.
-
-### 5. Several headline capabilities remain architectural goals
-
-- The application registry is keyed by one `plugin_name`, so repeated Meshtastic or MeshCore
-  gateway instances are not represented.
-- ADS-B, spectrum, LoRa scanning, and FM paths do not all participate in the shared SDR scheduler;
-  some require dedicated dongles despite broader product language.
-- The signed install bundle does not yet contain a complete dependency wheelhouse or native-tool
-  payload for installation on a blank disconnected Pi.
-- Several advertised plugins lack complete example configuration and operator guidance.
-
-## Recovery milestones
-
-### M0 - Contain and make state visible
-
-- Preserve all historical release evidence and the exact v0.3.7 candidate.
-- Keep v0.3.7 production and publication gates closed until their documented evidence exists.
-- Develop from current `origin/main` on small `codex/*` branches.
-- Maintain this matrix as the single tracked project resume point.
-
-Exit: the v0.3.7 rescue-or-withdraw decision is explicit, evidence is retained, and no ordinary
-development depends on ignored controller state.
-
-### M1 - Build a repeatable lab qualification lane (started)
-
-- Retain the new candidate-agnostic, non-mutating remote-API RNS/RNode smoke command with stable
-  redacted result codes as the first repeatable vertical slice.
-- Require its passive, schema-backed Pi/RNode fixture preflight to pass before RNS initializes or
-  radio traffic is transmitted.
-- Expand it into a complete candidate preflight without granting release-evidence authority to
-  ordinary lab rehearsals.
-- Expand the tracked schema-1 inventory and result contract from the initial RNode scope to the
-  complete peripheral fixture on both supported Pi tuples.
-- Add a repeatable core integration command and a checkpointed soak recorder.
-- Keep exploratory diagnostics retryable; create authoritative one-shot evidence only after the
-  repeatable lane passes.
-- Bind final evidence to the exact tag, commit, run attempts, artifact ID/digest, fixture IDs, and
-  observation interval.
-
-Exit: a clean lab Pi can run preflight repeatedly, failures are actionable, and a passing run can
-be converted into immutable candidate evidence without bespoke source generation.
-
-### M2 - Qualify the core vertical slice
-
-Run RNode, one Meshtastic radio, one MeshCore radio, GPS, and Auto/TCP connectivity concurrently.
-Prove bidirectional messaging, Internet loss and return, radio loss and reacquisition, serial
-exclusivity, bounded shutdown, identity continuity, reboot recovery, and bounded CPU, memory,
-threads, descriptors, queues, and database growth.
-
-Exit: the same tracked procedure passes on Bookworm/Python 3.11 and Noble/Python 3.12 Pi 5 hosts.
-
-### M3 - Make same-type gateway instances and scale a first-class contract
-
-- Add stable instance IDs and configuration for multiple gateways of the same plugin type while
-  preserving the existing support for heterogeneous radios and multiple RNodes.
-- Define dependency and Dashboard semantics for one-to-many plugin instances.
-- Set explicit supported limits for radios, Reticulum interfaces, Internet hubs, nodes, message
-  rate, threads, descriptors, memory, and CPU.
-- Add deterministic contention, disconnect, restart, and fairness tests before physical scale HIL.
-
-Exit: the documented scale target passes synthetic load and a representative physical fixture.
-
-### M4 - Unify SDR ownership
-
-Move every shareable RTL-SDR consumer behind `SdrScheduler`, or explicitly declare and validate a
-dedicated-dongle requirement. Add multi-dongle arbitration, priority, preemption, and recovery HIL.
-
-Exit: product claims, configuration, scheduler behavior, and physical tests agree.
-
-### M5 - Make installation genuinely off-grid
-
-Produce a signed dependency wheelhouse or appliance image for each supported Pi tuple. Define the
-trust and update path for required native radio tools and optional MeshChat assets. Test fresh
-install, recovery, update, rollback, and identity preservation with the Internet physically absent.
-
-Exit: a blank supported Pi can reach a working core node from only signed offline media.
-
-### M6 - Finish operator experience and release a successor
-
-- Add complete example sections and validation for every supported plugin.
-- Ship reviewed minimal-off-grid, multi-radio, hybrid-Internet, and full-lab profiles.
-- Complete both physical tuple passes, reboot checks, a 72-hour soak on the designated tuple, and
-  signed Gate 85 evidence against one unchanged successor candidate.
-- Promote only that exact candidate through the protected release environment.
-
-## Development discipline
-
-- Keep product changes small enough to qualify independently; avoid cross-cutting release batches.
-- Every behavior change receives deterministic failure-path coverage.
-- Track `implemented`, `mock-tested`, `integration-tested`, `HIL-tested`, and
-  `production-qualified` separately.
-- Store reusable tools and schemas in Git. Store private raw evidence outside Git, with a redacted
-  tracked summary that identifies its authenticated archive.
-- Never weaken identity, serial ownership, recovery, privilege, signature, or publication checks
-  to make a lane pass.
-- Do not freeze the next candidate until M1's repeatable preflight passes on the intended fixtures.
+[`AGENTS.md`](../AGENTS.md) holds the standing rules for changes: what tests and CI are for, what
+needs human approval (merges, tags, anything that changes the production node), and how to
+validate a change.

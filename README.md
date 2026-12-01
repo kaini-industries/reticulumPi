@@ -46,7 +46,7 @@ set carried by the signed ReticulumPi bundle.
 | **[Container Deployment](docs/container-deployment.md)** | Persistent data, networking, and hardware access |
 | **[Dashboard Operations](docs/dashboard-operations.md)** | Authentication, TLS, local tokens, and recovery |
 | **[Hardware Validation](docs/hardware-validation.md)** | Raspberry Pi hardware acceptance checks |
-| **[Project Status](docs/project-status.md)** | Dated recovery snapshot, capability matrix, and development roadmap |
+| **[Project Status](docs/project-status.md)** | Where the project stands: what runs, what is supported, known limits, and open work |
 | **[Contributing](CONTRIBUTING.md)** | How to contribute code, plugins, and docs |
 | **[Security](SECURITY.md)** | Security model, best practices, vulnerability reporting |
 
@@ -597,6 +597,10 @@ combination in your `config.yaml`:
 | **meshcore_gateway** | MeshCore LoRa mesh bridge with MQTT |
 | **meshcore_observer** | MeshCore companion observer for letsmesh.net analyzer |
 | **mesh_bridge** | Bidirectional relay between Meshtastic and MeshCore networks |
+
+A node runs one `meshtastic_gateway` and one `meshcore_gateway`. A second radio of the same type
+cannot be added as another gateway. Different radio types run side by side, and several RNodes
+can serve as Reticulum interfaces at once.
 
 **LoRa & Radio (RTL-SDR)**
 

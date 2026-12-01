@@ -206,6 +206,15 @@ reticulumpi:
     #  dashboard_url: null          # Auto-detected from web_dashboard config
     #  ap_interface: null           # Auto-detected from hotspot_monitor / hostapd.conf
 
+    # Hotspot Monitor — reports the Wi-Fi access point (SSID, channel,
+    # address) and its connected clients to the dashboard.  Reads the AP
+    # interface from hostapd.conf and stays idle when that file is absent.
+    # Requires: hostapd set up on the Pi (see config/host/hotspot/).
+    #hotspot_monitor:
+    #  enabled: false
+    #  hostapd_conf: /etc/hostapd/hostapd.conf   # hostapd configuration to read
+    #  collect_interval_seconds: 15              # Seconds between status polls
+
     # Network Map — passively monitors announces to build mesh topology.
     # Discovers all reachable nodes and tracks hop counts over time.
     #network_map:
@@ -319,6 +328,19 @@ reticulumpi:
     #  sam_port: 7656                  # i2pd SAM API port
     #  shared_instance_port: 37428     # rnsd shared instance port
 
+    # Yggdrasil Transport — monitors the Yggdrasil encrypted IPv6 overlay and
+    # can add a Reticulum TCP interface on the node's Yggdrasil address, so
+    # other Reticulum nodes on Yggdrasil can reach it without a public IP or
+    # port forwarding.
+    # Requires: Yggdrasil installed and running
+    #   (sudo apt-get install yggdrasil && sudo systemctl enable --now yggdrasil).
+    #yggdrasil_transport:
+    #  enabled: false
+    #  check_interval: 30              # Seconds between health checks (min 10)
+    #  admin_socket: null              # Yggdrasil admin socket (null = auto-detect)
+    #  auto_configure_rns: false       # Add "[[Yggdrasil TCP Interface]]" to the Reticulum config
+    #  rns_listen_port: 4242           # Port of the auto-configured interface
+
     # Transport Monitor — watches TCP hub health and activates fallback hubs.
     # Automatically connects to a fallback when all primary hubs are down.
     # Auto-discovery maintains a pool of community hub connections automatically.
@@ -394,6 +416,10 @@ reticulumpi:
     # WARNING (MQTT mode): Messages published via MQTT may be rebroadcast
     # over LoRa by any Meshtastic node with uplink enabled. Use a private
     # channel or keep rate limits low to avoid flooding the regional mesh.
+    #
+    # One meshtastic_gateway per node.  A second section with the same name
+    # replaces the first, so a second Meshtastic radio cannot be added as
+    # another gateway.  (lora_link_tester uses its own, separate radio.)
     #meshtastic_gateway:
     #  enabled: false
     #  mode: serial                    # "serial" (USB device) or "mqtt" (network)
@@ -477,6 +503,8 @@ reticulumpi:
     # Connects to a MeshCore companion radio over USB serial.
     # Requires: pip install reticulumpi[meshcore]
     # Flash the RAK4631 with MeshCore Companion Radio USB firmware.
+    # One meshcore_gateway per node; a second MeshCore radio cannot be added
+    # as another gateway.
     #meshcore_gateway:
     #  enabled: false
     #  # Kernel-assigned /dev/ttyUSBn and /dev/ttyACMn paths are rejected.
@@ -741,6 +769,10 @@ reticulumpi:
     #  # Flat keys (freq_start_mhz, freq_stop_mhz, etc.) still work for
     #  # backward compatibility — they become a single-preset scanner.
 
+    # lora_scanner is deprecated and has no section here.  Use
+    # spectrum_scanner with `default_preset: lora_us915`: it gives the same
+    # LoRa channel analysis and needs one dongle instead of two.
+
     # --- ADS-B radar ----------------------------------------------------------
     # Tracks nearby aircraft via an RTL-SDR dongle + dump1090.  Launches
     # dump1090 as a subprocess, connects to its SBS BaseStation TCP port, and
@@ -799,6 +831,124 @@ reticulumpi:
     #        - {freq_mhz: 101.1, label: "WKQX"}
     #        - {freq_mhz: 93.1, label: "WXRT"}
 
+    # --- SDR scheduler --------------------------------------------------------
+    # The signal decoders below and fm_receiver take turns when they are
+    # given the same dongle:
+    #   critical   — weather_alert; preempts everything else
+    #   scheduled  — noaa_apt_decoder (satellite passes) and radiosonde_tracker
+    #                (launch windows); they take the dongle for their window
+    #   background — ais_receiver, acars_decoder, ism_decoder, fm_receiver;
+    #                they rotate, one time slice each
+    # A decoder with neither device_serial nor device_index stays idle.
+    # This section is optional and only tunes the scheduler.  It is not a
+    # plugin: do not add `enabled:` to it.
+    #sdr_scheduler:
+    #  weather_alerts_override_lock: true    # A weather alert may take a dongle that a plugin has locked
+    #  managed_dongles:
+    #    - serial: "14342860"                # RTL-SDR USB serial
+    #      background_slice_seconds: 120     # Length of one background turn
+
+    # --- Weather alert monitor ------------------------------------------------
+    # Decodes SAME alert headers from NOAA Weather Radio and publishes severe
+    # weather alerts to the dashboard and the event bus.
+    # Requires: rtl_fm (apt install rtl-sdr) and multimon-ng on PATH.
+    #weather_alert:
+    #  enabled: false
+    #  device_serial: "14342860"           # RTL-SDR USB serial (run rtl_test -t)
+    #  freq_mhz: 162.55                    # Your local NOAA Weather Radio channel (162.400-162.550)
+    #  gain: null                          # Tuner gain in dB (null = auto)
+    #  ppm: 0                              # Frequency correction (ppm)
+    #  fips_filter: []                     # Only alert for these county FIPS codes, e.g. ["017031"]; empty = all
+    #  forward_to_alert_system: true       # Also send alerts through the alert_system plugin
+    #  max_history: 50                     # Alerts kept for the dashboard
+    #  max_restarts: 5                     # Decoder crash-restart cap
+
+    # --- NOAA APT satellite images --------------------------------------------
+    # Records NOAA 15/18/19 weather satellite passes and decodes them into
+    # images.  Passes come from space_tracker, which must be enabled.
+    # Requires: rtl_fm, sox, and noaa-apt on PATH; a 137 MHz antenna.
+    #noaa_apt_decoder:
+    #  enabled: false
+    #  device_serial: "14342860"           # RTL-SDR USB serial
+    #  gain: 40.0                          # Tuner gain in dB
+    #  ppm: 0                              # Frequency correction (ppm)
+    #  decoder_bin: noaa-apt               # Image decoder binary
+    #  min_elevation_deg: 15               # Skip passes that peak below this elevation
+    #  pre_pass_seconds: 30                # Start recording this long before the pass
+    #  post_pass_seconds: 30               # Keep recording this long after the pass
+    #  retention_days: 7                   # Delete images and recordings older than this
+    #  max_images: 50                      # Most images kept
+    #  image_dir: /var/lib/reticulumpi/.local/share/reticulumpi/noaa_apt/images
+    #  recording_dir: /var/lib/reticulumpi/.local/share/reticulumpi/noaa_apt/recordings
+    #  satellites:                         # Name (as space_tracker reports it): downlink MHz
+    #    "NOAA 15": 137.620
+    #    "NOAA 18": 137.9125
+    #    "NOAA 19": 137.100
+
+    # --- Radiosonde tracker ---------------------------------------------------
+    # Tracks RS41 weather balloons: position, altitude profile, temperature
+    # and humidity.  Listens only during the launch windows below.
+    # Requires: rtl_fm (apt install rtl-sdr) and rs41mod (build from source) on PATH.
+    #radiosonde_tracker:
+    #  enabled: false
+    #  device_serial: "14342860"           # RTL-SDR USB serial
+    #  default_freq_mhz: 404.8             # Frequency to listen on (your local launch site's)
+    #  launch_windows_utc: ["11:15", "23:15"]   # When listening starts (UTC, HH:MM)
+    #  launch_window_duration_min: 120     # How long each window lasts (minutes)
+    #  gain: 40.0                          # Tuner gain in dB
+    #  ppm: 0                              # Frequency correction (ppm)
+    #  decoder_bin: rs41mod                # Decoder binary
+    #  max_profile_points: 2000            # Altitude profile points kept per sonde
+    #  max_track_points: 500               # Position track points kept per sonde
+    #  max_restarts: 5                     # Decoder crash-restart cap
+    #  receiver_lat: null                  # Receiver position for distance (null = use the GPS plugin)
+    #  receiver_lon: null
+
+    # --- AIS marine receiver --------------------------------------------------
+    # Tracks vessels from AIS broadcasts on 161.975 and 162.025 MHz and shows
+    # them on the dashboard map.
+    # Requires: AIS-catcher (or rtl_ais) on PATH; a marine VHF antenna.
+    #ais_receiver:
+    #  enabled: false
+    #  device_serial: "14342860"           # RTL-SDR USB serial
+    #  decoder_bin: AIS-catcher            # Decoder binary: AIS-catcher or rtl_ais
+    #  gain: null                          # Tuner gain in dB (null = auto)
+    #  ppm: 0                              # Frequency correction (ppm)
+    #  stale_timeout: 600                  # Seconds without a report before a vessel is dropped
+    #  max_vessels: 200                    # Most vessels kept
+    #  max_restarts: 5                     # Decoder crash-restart cap
+    #  receiver_lat: null                  # Receiver position for distance (null = use the GPS plugin)
+    #  receiver_lon: null
+
+    # --- ACARS decoder --------------------------------------------------------
+    # Decodes ACARS text messages between aircraft and ground stations.
+    # Requires: acarsdec on PATH; an airband VHF antenna.
+    #acars_decoder:
+    #  enabled: false
+    #  device_serial: "14342860"           # RTL-SDR USB serial
+    #  frequencies_mhz: [131.550, 131.525, 131.725]   # Channels to decode
+    #  decoder_bin: acarsdec               # Decoder binary
+    #  gain: null                          # Tuner gain in dB (null = auto)
+    #  ppm: 0                              # Frequency correction (ppm)
+    #  max_messages: 200                   # Messages kept for the dashboard
+    #  max_restarts: 5                     # Decoder crash-restart cap
+
+    # --- ISM band decoder -----------------------------------------------------
+    # Decodes transmissions from nearby ISM-band devices with rtl_433:
+    # weather stations, tire pressure monitors and similar.  Receive only.
+    # Requires: rtl_433 on PATH (apt install rtl-433).
+    #ism_decoder:
+    #  enabled: false
+    #  device_serial: "14342860"           # RTL-SDR USB serial
+    #  decoder_bin: rtl_433                # Decoder binary
+    #  gain: null                          # Tuner gain in dB (null = auto)
+    #  ppm: 0                              # Frequency correction (ppm)
+    #  protocols: []                       # rtl_433 protocol numbers to enable (empty = rtl_433 defaults)
+    #  protocol_blacklist: []              # rtl_433 protocol numbers to disable (ignored when protocols is set)
+    #  stale_timeout: 600                  # Seconds without a reading before a device is dropped
+    #  max_devices: 100                    # Most devices kept
+    #  max_restarts: 5                     # Decoder crash-restart cap
+
     # Node Location Tracker — records mesh node positions over time.
     # Builds a position history in SQLite for track visualization.
     # Requires: meshtastic_gateway and/or meshcore_gateway plugin enabled.
@@ -856,6 +1006,22 @@ reticulumpi:
     #  hop_limit: null                     # null = device default (3)
     #  reconnect_delay: 10                 # Base backoff on device loss (seconds)
     #  max_reconnect_attempts: 0           # Retry forever; use a positive cap only for diagnostics
+
+    # --- LoRa diagnostics -----------------------------------------------------
+    # Watches the RNode LoRa interface for interop with LoRa-only peers (for
+    # example a handheld running microReticulum).  Re-announces this node's
+    # destinations at a fixed interval so LoRa peers can discover them, tracks
+    # whether a path to each monitored destination exists, and reports LoRa
+    # traffic to the dashboard.
+    # Requires: an RNode interface enabled in the Reticulum config.
+    #lora_diagnostics:
+    #  enabled: false
+    #  lora_interface_name: "RNode LoRa Interface"   # Interface name in the Reticulum config
+    #  monitor_interval: 30                # Seconds between path and traffic checks (min 10)
+    #  beacon_interval: 120                # Seconds between re-announces (min 30)
+    #  monitored_destinations:             # Destinations whose path is tracked
+    #    - hash: "0123456789abcdef0123456789abcdef"   # Destination hash (hex)
+    #      name: "Handheld"                # Label shown in the dashboard (optional)
 
     # --- GPS telemetry --------------------------------------------------------
     # Reads NMEA 0183 from a USB GPS receiver (e.g. GlobalSat BU-353N) and

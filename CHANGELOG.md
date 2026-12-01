@@ -30,6 +30,11 @@ changes rather than a promoted artifact.
 - Added host configuration examples under `config/host/` for udev device names, RTL-SDR dongles,
   the Wi-Fi hotspot, gpsd, and optional systemd-oomd policy, with `docs/host-configuration.md`
   describing where each one installs. Site-specific values are placeholders.
+- Added annotated example configuration for the plugins that had none: `hotspot_monitor`,
+  `yggdrasil_transport`, `lora_diagnostics`, `weather_alert`, `noaa_apt_decoder`,
+  `radiosonde_tracker`, `ais_receiver`, `acars_decoder`, and `ism_decoder`, plus the optional
+  `sdr_scheduler` settings. The README, plugin guide, and example config now state that a node
+  runs one Meshtastic gateway and one MeshCore gateway.
 
 ### Changed
 
