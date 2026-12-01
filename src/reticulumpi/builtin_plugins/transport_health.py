@@ -356,13 +356,13 @@ class TransportHealthPlugin(PluginBase):
         """Try to get a human-readable name from network_map."""
         try:
             net_map = self.get_ready_plugin("network_map")
-            if not net_map or not hasattr(net_map, "get_known_nodes"):
+            if not net_map or not hasattr(net_map, "get_node_by_hash"):
                 return ""
-            for node in net_map.get_known_nodes():
-                h = node.get("destination_hash", "")
-                clean = h.replace("<", "").replace(">", "").replace(" ", "")
-                if clean == hex_hash:
-                    return node.get("app_data", "") or node.get("app_name", "")
+            # One keyed lookup. Scanning get_known_nodes() here copied and sorted
+            # the whole node cache once per newly seen transport node.
+            node = net_map.get_node_by_hash(bytes.fromhex(hex_hash))
+            if isinstance(node, dict):
+                return node.get("app_data_str", "") or node.get("app_name", "")
         except Exception:
             self.log.debug("Node name lookup from network_map failed", exc_info=True)
         return ""
