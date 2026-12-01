@@ -9,6 +9,7 @@ include config/lab/fixture-inventory.bookworm.example.json
 include config/lab/fixture-inventory.noble.example.json
 include config/lab/fixture-inventory.schema.json
 include config/lab/preflight-report.schema.json
+recursive-include config/host *.example
 recursive-include config/nomadnet/pages *.mu
 recursive-include config/reticulum config.*
 recursive-include config/reticulumpi *.yaml
