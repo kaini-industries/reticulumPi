@@ -3,9 +3,10 @@
 The production image uses the unmodified, official, digest-pinned Python
 3.14.10 slim Trixie image. It applies no local interpreter source patch.
 
-CI scans the runtime image twice. The complete vulnerability report consumes
-no file in this directory. The actionable gate, which blocks high and critical
-findings that have a fix, consumes exactly one.
+The weekly container workflow scans the runtime image twice. The complete
+vulnerability report consumes no file in this directory. The second scan, which
+fails the scheduled run on high and critical findings that have a fix, consumes
+exactly one. Neither scan gates a pull request.
 
 ## Active: CVE-2026-119170 on Python 3.14.10
 
@@ -24,9 +25,11 @@ module is `legacy.so`, and `/etc/ssl/openssl.cnf` activates no FIPS provider.
 fails if `_hashlib.get_fips_mode()` is not 0 or if any `ossl-modules/fips.so`
 exists under `/usr`.
 
-Remove the file and its `vex` input in `.github/workflows/ci.yml` when the
-base image moves off Python 3.14.10. The contract tests fail on that move
-until it is removed. Do not extend it to any other finding or product.
+Remove the file and its `vex` input in `.github/workflows/container.yml` when
+the base image moves off Python 3.14.10. The runtime verifier pins the
+interpreter version, so that move fails `tools/verify_container_runtime.sh`
+until its pin is edited, and the comment beside the pin names this file. Do
+not extend it to any other finding or product.
 
 ## Retired: Python 3.14.7 scanner bridge
 
