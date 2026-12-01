@@ -102,7 +102,8 @@ mock_app.get_plugin.return_value = other
 ## Rules
 
 - Always mock external I/O: no real network, serial ports, or subprocesses
-- `@pytest.mark.integration` for tests needing a real Reticulum instance (excluded from CI)
+- `@pytest.mark.integration` for tests needing a real Reticulum instance (excluded from CI;
+  none exist at present)
 - `@pytest.mark.asyncio` for async tests (websocket_handler)
 
 ## Scoped Test Commands
